@@ -65,18 +65,18 @@ jobs:
           set -e
           java -jar apktool.jar d -f input/original.apk -o decoded
 
-      - name: Apply repo layout and drawable changes
+      - name: Apply repo layout changes
         run: |
           set -e
           if [ -d "app_pojavlauncher/src/main/res" ]; then
-            for dir in app_pojavlauncher/src/main/res/layout* app_pojavlauncher/src/main/res/drawable* app_pojavlauncher/src/main/res/mipmap*; do
+            for dir in app_pojavlauncher/src/main/res/layout*; do
               if [ -d "$dir" ]; then
                 base=$(basename "$dir")
                 mkdir -p "decoded/res/$base"
                 cp -r "$dir"/* "decoded/res/$base/" 2>/dev/null || true
               fi
             done
-            echo "Copied layout/drawable/mipmap changes into decoded/res."
+            echo "Copied layout changes into decoded/res."
           fi
 
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
@@ -116,7 +116,7 @@ jobs:
           grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
           grep -R "app_name" decoded/res/values/strings.xml || true
 
-      - name: Clean $-prefixed resource files only
+      - name: Clean $-prefixed resource files
         run: |
           set -e
           find decoded/res -type f -name '$*' -delete
@@ -125,7 +125,8 @@ jobs:
       - name: Rebuild APK with APKTool
         run: |
           set -e
-          java -jar apktool.jar b decoded -o unsigned.apk
+          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
+          java -jar apktool.jar b decoded --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
           ls -lah unsigned.apk
 
       - name: Zipalign and sign APK
