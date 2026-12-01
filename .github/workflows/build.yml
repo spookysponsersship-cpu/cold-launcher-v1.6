@@ -116,11 +116,40 @@ jobs:
           grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
           grep -R "app_name" decoded/res/values/strings.xml || true
 
-      - name: Clean invalid aapt2 resource names
+      - name: Clean invalid aapt2 resource files and XML entries
         run: |
           set -e
-          find decoded/res -type f -name '$*' -delete
-          echo "Removed invalid $-prefixed resource files."
+          python3 - <<'EOF'
+          import os
+          import re
+
+          removed_files = []
+          for root, _, files in os.walk("decoded/res"):
+              for name in files:
+                  if name.startswith("$"):
+                      full = os.path.join(root, name)
+                      os.remove(full)
+                      removed_files.append(os.path.splitext(name)[0])
+
+          print(f"Deleted {len(removed_files)} $-prefixed resource files.")
+
+          # Clean XML tags referencing $-prefixed names
+          pattern = re.compile(r'<[^>]*\$[^>]*/>|<[^>]*\$[^>]*>.*?</[^>]*>', re.DOTALL)
+          for root, _, files in os.walk("decoded/res"):
+              for name in files:
+                  if name.endswith(".xml"):
+                      path = os.path.join(root, name)
+                      try:
+                          with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                              text = f.read()
+                          if "$" in text:
+                              cleaned = pattern.sub("", text)
+                              if cleaned != text:
+                                  with open(path, "w", encoding="utf-8") as f:
+                                      f.write(cleaned)
+                      except Exception:
+                          pass
+          EOF
 
       - name: Rebuild APK with APKTool
         run: |
