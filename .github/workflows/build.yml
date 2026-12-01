@@ -120,7 +120,7 @@ jobs:
         run: |
           set -e
           BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
-          java -jar apktool.jar b decoded --use-aapt2 --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
+          java -jar apktool.jar b decoded --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
           ls -lah unsigned.apk
 
       - name: Zipalign and sign APK
