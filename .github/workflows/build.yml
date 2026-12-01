@@ -17,64 +17,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Download CS Launcher Plus 1.6.0 APK
-        run: |
-          set -e
-          mkdir -p input
-          curl -L --fail -o input/original.apk \
-            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk"
-          ls -lah input
-          file input/original.apk
-
-      - name: Download APKTool
-        run: |
-          set -e
-          curl -L --fail -o apktool.jar \
-            "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
-          java -jar apktool.jar --version
-
-      - name: Decode original APK
-        run: |
-          set -e
-          java -jar apktool.jar d -f input/original.apk -o decoded
-
-      - name: Apply repo res changes
-        run: |
-          set -e
-          if [ -d "app_pojavlauncher/src/main/res" ]; then
-            cp -r app_pojavlauncher/src/main/res/* decoded/res/
-            echo "Applied repository res changes successfully."
-          else
-            echo "No app_pojavlauncher/src/main/res directory found, skipping copy."
-          fi
-
-      - name: Rebrand CS Launcher Plus to COLD LAUNCHER
-        run: |
-          set -e
-          find decoded -type f \( -name "*.xml" -o -name "*.smali" -o -name "*.json" -o -name "*.txt" -o -name "*.yml" \) -print0 \
-            | xargs -0 sed -i \
-              -e 's/CS Launcher Plus 1\.6/COLD LAUNCHER 1.6/g' \
-              -e 's/CS Launcher Plus/COLD LAUNCHER/g' \
-              -e 's/CS LAUNCHER PLUS/COLD LAUNCHER/g' \
-              -e 's/CS-Launcher-Plus-1\.6/COLD-LAUNCHER-1.6/g' \
-              -e 's/CSLauncherPlus/COLDLAUNCHER/g' \
-              -e 's/CS Launcher/COLD LAUNCHER/g' \
-              -e 's/CS LAUNCHER/COLD LAUNCHER/g'
-
-          grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
-          grep -R "app_name" decoded/res/values/strings.xml || true
-
-      - name: Rebuild APK with APKTool
-        run: |
-          set -e
-          java -jar apktool.jar b decoded -o unsigned.apk
-          ls -lah unsigned.apk
-
       - name: Setup Android SDK build-tools
         run: |
           set -e
           sudo apt-get update
-          sudo apt-get install -y wget unzip
+          sudo apt-get install -y wget unzip libstdc++6 zlib1g
 
           mkdir -p "$HOME/android-sdk/cmdline-tools"
           cd "$HOME/android-sdk/cmdline-tools"
@@ -96,6 +43,64 @@ jobs:
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$BUILD_TOOLS_DIR" >> "$GITHUB_PATH"
+
+      - name: Download CS Launcher Plus 1.6.0 APK
+        run: |
+          set -e
+          mkdir -p input
+          curl -L --fail -o input/original.apk \
+            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.0.apk"
+          ls -lah input
+          file input/original.apk
+
+      - name: Download APKTool
+        run: |
+          set -e
+          curl -L --fail -o apktool.jar \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
+          java -jar apktool.jar --version
+
+      - name: Decode original APK
+        run: |
+          set -e
+          java -jar apktool.jar d -f input/original.apk -o decoded
+
+      - name: Apply repo layout and drawable changes
+        run: |
+          set -e
+          if [ -d "app_pojavlauncher/src/main/res" ]; then
+            for dir in app_pojavlauncher/src/main/res/layout* app_pojavlauncher/src/main/res/drawable* app_pojavlauncher/src/main/res/mipmap*; do
+              if [ -d "$dir" ]; then
+                base=$(basename "$dir")
+                mkdir -p "decoded/res/$base"
+                cp -r "$dir"/* "decoded/res/$base/" 2>/dev/null || true
+              fi
+            done
+            echo "Copied layout/drawable/mipmap changes into decoded/res."
+          fi
+
+      - name: Rebrand CS Launcher Plus to COLD LAUNCHER
+        run: |
+          set -e
+          find decoded -type f \( -name "*.xml" -o -name "*.smali" -o -name "*.json" -o -name "*.txt" -o -name "*.yml" \) -print0 \
+            | xargs -0 sed -i \
+              -e 's/CS Launcher Plus 1\.6/COLD LAUNCHER 1.6/g' \
+              -e 's/CS Launcher Plus/COLD LAUNCHER/g' \
+              -e 's/CS LAUNCHER PLUS/COLD LAUNCHER/g' \
+              -e 's/CS-Launcher-Plus-1\.6/COLD-LAUNCHER-1.6/g' \
+              -e 's/CSLauncherPlus/COLDLAUNCHER/g' \
+              -e 's/CS Launcher/COLD LAUNCHER/g' \
+              -e 's/CS LAUNCHER/COLD LAUNCHER/g'
+
+          grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
+          grep -R "app_name" decoded/res/values/strings.xml || true
+
+      - name: Rebuild APK with APKTool
+        run: |
+          set -e
+          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
+          java -jar apktool.jar b decoded --use-aapt2 --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
+          ls -lah unsigned.apk
 
       - name: Zipalign and sign APK
         run: |
