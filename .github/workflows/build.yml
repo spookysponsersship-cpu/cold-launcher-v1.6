@@ -116,6 +116,12 @@ jobs:
           grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
           grep -R "app_name" decoded/res/values/strings.xml || true
 
+      - name: Clean invalid aapt2 resource names
+        run: |
+          set -e
+          find decoded/res -type f -name '$*' -delete
+          echo "Removed invalid $-prefixed resource files."
+
       - name: Rebuild APK with APKTool
         run: |
           set -e
