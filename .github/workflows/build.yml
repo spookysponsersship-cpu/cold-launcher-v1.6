@@ -44,12 +44,12 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$BUILD_TOOLS_DIR" >> "$GITHUB_PATH"
 
-      - name: Download CS Launcher Plus 1.6.0 APK
+      - name: Download CS Launcher Plus 1.6 APK
         run: |
           set -e
           mkdir -p input
           curl -L --fail -o input/original.apk \
-            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.0.apk"
+            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk"
           ls -lah input
           file input/original.apk
 
@@ -89,52 +89,5 @@ jobs:
               -e 's/CS LAUNCHER PLUS/COLD LAUNCHER/g' \
               -e 's/CS-Launcher-Plus-1\.6/COLD-LAUNCHER-1.6/g' \
               -e 's/CSLauncherPlus/COLDLAUNCHER/g' \
-              -e 's/CS Launcher/COLD LAUNCHER/g' \
-              -e 's/CS LAUNCHER/COLD LAUNCHER/g'
-
-          grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
-          grep -R "app_name" decoded/res/values/strings.xml || true
-
-      - name: Rebuild APK with APKTool
-        run: |
-          set -e
-          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
-          java -jar apktool.jar b decoded --use-aapt2 --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
-          ls -lah unsigned.apk
-
-      - name: Zipalign and sign APK
-        run: |
-          set -e
-          mkdir -p out
-          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
-
-          keytool -genkeypair \
-            -v \
-            -keystore cold-key.jks \
-            -storepass android \
-            -keypass android \
-            -alias cold \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=COLD LAUNCHER, O=Cold, C=IN"
-
-          "$BUILD_TOOLS_DIR/zipalign" -p 4 unsigned.apk aligned.apk
-
-          "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks cold-key.jks \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out out/COLD-LAUNCHER-1.6.0.apk \
-            aligned.apk
-
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose out/COLD-LAUNCHER-1.6.0.apk
-          ls -lah out/COLD-LAUNCHER-1.6.0.apk
-
-      - name: Upload signed APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLD-LAUNCHER-1.6.0-APK
-          path: out/COLD-LAUNCHER-1.6.0.apk
-          retention-days: 7
-          
+              -e 's/
+              
