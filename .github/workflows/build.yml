@@ -32,14 +32,12 @@ jobs:
 
       - name: Install Android Build Tools
         run: |
-          set -e
           sdkmanager --install \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
       - name: Download Original APK
         run: |
-          set -e
           curl -fL --retry 3 \
             "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk" \
             -o original.apk
@@ -47,7 +45,6 @@ jobs:
 
       - name: Download APKTool
         run: |
-          set -e
           curl -fL --retry 3 \
             "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" \
             -o apktool.jar
@@ -55,61 +52,53 @@ jobs:
 
       - name: Decode Original APK
         run: |
-          set -e
-          java -jar apktool.jar d -f -s original.apk -o decoded
+          java -jar apktool.jar d -f original.apk -o decoded
           test -f decoded/AndroidManifest.xml
+
+      - name: Upload Decoded Home Layouts For Inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLD-LAUNCHER-HOME-LAYOUTS
+          path: |
+            decoded/res/layout*/
+            decoded/res/values*/
+            decoded/apktool.yml
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Change Application Name
         run: |
-          set -e
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
 
           manifest = "decoded/AndroidManifest.xml"
-          android_ns = "http://schemas.android.com/apk/res/android"
-
-          ET.register_namespace("android", android_ns)
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
 
           tree = ET.parse(manifest)
           root = tree.getroot()
+          app = root.find("application")
 
-          application = root.find("application")
-
-          if application is None:
+          if app is None:
               raise RuntimeError("Application element not found")
 
-          application.set(
-              "{" + android_ns + "}label",
-              "COLD LAUNCHER"
-          )
-
-          tree.write(
-              manifest,
-              encoding="utf-8",
-              xml_declaration=True
-          )
-
-          print("Application name changed successfully")
+          app.set("{" + ns + "}label", "COLD LAUNCHER")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
           PY
 
       - name: Rebuild APK
         run: |
-          set -e
           java -jar apktool.jar b decoded -o unsigned.apk
           test -s unsigned.apk
 
       - name: Zipalign APK
         run: |
-          set -e
           $ANDROID_HOME/build-tools/35.0.0/zipalign \
             -f -v 4 unsigned.apk aligned.apk
-          test -s aligned.apk
 
       - name: Generate Keystore
         run: |
-          set -e
-          keytool -genkeypair \
-            -v \
+          keytool -genkeypair -v \
             -keystore cold-launcher.keystore \
             -alias coldlauncher \
             -keyalg RSA \
@@ -121,7 +110,6 @@ jobs:
 
       - name: Sign APK
         run: |
-          set -e
           $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
             --ks cold-launcher.keystore \
             --ks-key-alias coldlauncher \
@@ -132,7 +120,6 @@ jobs:
 
       - name: Verify APK
         run: |
-          set -e
           $ANDROID_HOME/build-tools/35.0.0/apksigner verify \
             --verbose COLD-LAUNCHER-1.6.0.apk
 
