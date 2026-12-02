@@ -142,7 +142,7 @@ jobs:
                           seen_in_file = set()
 
                           def repl(match):
-                              nonlocal removed_from_values, deduped_in_values
+                              global removed_from_values, deduped_in_values
                               name = match.group(1)
                               if name in color_dir_names:
                                   removed_from_values += 1
