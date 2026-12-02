@@ -82,6 +82,36 @@ jobs:
             echo "No res changes directory found, skipping."
           fi
 
+      - name: Resolve conflicting duplicate resources
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import os
+          from collections import defaultdict
+
+          # Priority order: xml > webp > png > jpg
+          priority = {".xml": 1, ".webp": 2, ".png": 3, ".jpg": 4, ".jpeg": 5}
+          removed = 0
+
+          for root, _, files in os.walk("decoded/res"):
+              by_stem = defaultdict(list)
+              for f in files:
+                  stem, ext = os.path.splitext(f)
+                  by_stem[stem].append((ext.lower(), f))
+
+              for stem, items in by_stem.items():
+                  if len(items) > 1:
+                      items.sort(key=lambda x: priority.get(x[0], 99))
+                      # Keep highest priority item, remove duplicates
+                      for _, fname in items[1:]:
+                          path = os.path.join(root, fname)
+                          if os.path.exists(path):
+                              os.remove(path)
+                              removed += 1
+
+          print(f"Resolved {removed} conflicting duplicate resource files.")
+          EOF
+
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
         run: |
           set -e
