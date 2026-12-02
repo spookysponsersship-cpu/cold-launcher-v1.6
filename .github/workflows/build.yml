@@ -110,6 +110,58 @@ jobs:
           print(f"Resolved {removed} conflicting duplicate resource files.")
           EOF
 
+      - name: Fix color conflicts between res/color and values/colors.xml
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import os
+          import re
+
+          color_dir_names = set()
+          for root, _, files in os.walk("decoded/res"):
+              if os.path.basename(root).startswith("color"):
+                  for fname in files:
+                      if fname.endswith(".xml"):
+                          color_dir_names.add(os.path.splitext(fname)[0])
+
+          tag_pattern = re.compile(r'<(?:color|item)\b[^>]*\bname="([^"]+)"[^>]*(?:/>|>.*?</(?:color|item)>)')
+          removed_from_values = 0
+          deduped_in_values = 0
+
+          for root, _, files in os.walk("decoded/res"):
+              if os.path.basename(root).startswith("values"):
+                  for fname in files:
+                      if fname == "colors.xml" or fname.endswith("_colors.xml"):
+                          fpath = os.path.join(root, fname)
+                          try:
+                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                  content = f.read()
+                          except Exception:
+                              continue
+
+                          seen_in_file = set()
+
+                          def repl(match):
+                              nonlocal removed_from_values, deduped_in_values
+                              name = match.group(1)
+                              if name in color_dir_names:
+                                  removed_from_values += 1
+                                  return ""
+                              if name in seen_in_file:
+                                  deduped_in_values += 1
+                                  return ""
+                              seen_in_file.add(name)
+                              return match.group(0)
+
+                          new_content = tag_pattern.sub(repl, content)
+                          new_content = re.sub(r'\n\s*\n+', '\n', new_content)
+                          if new_content != content:
+                              with open(fpath, "w", encoding="utf-8") as f:
+                                  f.write(new_content)
+
+          print(f"Removed {removed_from_values} res/color duplicates from values XMLs and deduped {deduped_in_values} entries.")
+          EOF
+
       - name: Auto-add missing @color entries for layout and drawable XMLs
         run: |
           set -e
@@ -118,18 +170,24 @@ jobs:
           import re
 
           defined_colors = set()
-          color_def_pattern = re.compile(r'<color\s+name="([^"]+)"')
+          color_def_pattern = re.compile(r'<(?:color|item)\b[^>]*\bname="([^"]+)"')
           for root, _, files in os.walk("decoded/res"):
-              for fname in files:
-                  if fname.endswith(".xml"):
-                      fpath = os.path.join(root, fname)
-                      try:
-                          with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                              txt = f.read()
-                          for m in color_def_pattern.finditer(txt):
-                              defined_colors.add(m.group(1))
-                      except Exception:
-                          pass
+              base = os.path.basename(root)
+              if base.startswith("values"):
+                  for fname in files:
+                      if fname.endswith(".xml"):
+                          fpath = os.path.join(root, fname)
+                          try:
+                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                  txt = f.read()
+                              for m in color_def_pattern.finditer(txt):
+                                  defined_colors.add(m.group(1))
+                          except Exception:
+                              pass
+              elif base.startswith("color"):
+                  for fname in files:
+                      if fname.endswith(".xml"):
+                          defined_colors.add(os.path.splitext(fname)[0])
 
           referenced_colors = set()
           color_ref_pattern = re.compile(r'@color/([a-zA-Z0-9_]+)')
