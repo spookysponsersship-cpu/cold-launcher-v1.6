@@ -1,5 +1,5 @@
 
-name: Build COLD LAUNCHER 1.6.0 APK
+name: Build COLD LAUNCHER 1.6.0
 
 on:
   workflow_dispatch:
@@ -9,9 +9,9 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build Rebranded APK
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout Repository
@@ -55,7 +55,114 @@ jobs:
           java -jar apktool.jar d -f original.apk -o decoded
           test -f decoded/AndroidManifest.xml
 
-      - name: Hide Browser Resources and Manager Home Cards
+      - name: Rebrand App and Change Package ID
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          import xml.etree.ElementTree as ET
+
+          ROOT = Path("decoded")
+          MANIFEST = ROOT / "AndroidManifest.xml"
+
+          NEW_PACKAGE = "com.stackpulsedevs.coldlauncher"
+
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+
+          tree = ET.parse(MANIFEST)
+          manifest_root = tree.getroot()
+
+          OLD_PACKAGE = manifest_root.get("package")
+          if not OLD_PACKAGE:
+              raise RuntimeError("Original package ID not found")
+
+          if OLD_PACKAGE == NEW_PACKAGE:
+              raise RuntimeError("Package ID is already changed")
+
+          print("Old package:", OLD_PACKAGE)
+          print("New package:", NEW_PACKAGE)
+
+          manifest_root.set("package", NEW_PACKAGE)
+
+          app = manifest_root.find("application")
+          if app is None:
+              raise RuntimeError("Application element not found")
+
+          app.set("{" + ns + "}label", "COLD LAUNCHER")
+
+          tree.write(
+              MANIFEST,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          replacements = [
+              (OLD_PACKAGE, NEW_PACKAGE),
+              ("CS Launcher Plus", "COLD LAUNCHER"),
+              ("CSLauncherPlus", "ColdLauncher"),
+              ("cslauncher", "coldlauncher"),
+              ("CraftStudio", "StackPulseDevs"),
+          ]
+
+          changed_files = 0
+
+          for path in ROOT.rglob("*"):
+              if not path.is_file():
+                  continue
+
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+
+              original = content
+
+              # Preserve external URLs so existing service links
+              # are not accidentally broken by branding changes.
+              urls = []
+
+              def save_url(match):
+                  urls.append(match.group(0))
+                  return f"__PRESERVED_URL_{len(urls)-1}__"
+
+              content = re.sub(
+                  r"https?://[^\s\"'<>]+",
+                  save_url,
+                  content
+              )
+
+              for old, new in replacements:
+                  content = re.sub(
+                      re.escape(old),
+                      lambda match: new,
+                      content,
+                      flags=re.IGNORECASE
+                  )
+
+              for index, url in enumerate(urls):
+                  content = content.replace(
+                      f"__PRESERVED_URL_{index}__",
+                      url
+                  )
+
+              if content != original:
+                  path.write_text(content, encoding="utf-8")
+                  changed_files += 1
+
+          # Ensure the final manifest still has the intended package.
+          check_tree = ET.parse(MANIFEST)
+          check_root = check_tree.getroot()
+
+          if check_root.get("package") != NEW_PACKAGE:
+              raise RuntimeError("Package ID verification failed")
+
+          print("Rebranded files:", changed_files)
+          print("Package ID verified:", NEW_PACKAGE)
+          print("Application label: COLD LAUNCHER")
+          PY
+
+      - name: Hide Home Screen Cards
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -67,45 +174,26 @@ jobs:
 
           for path in layouts:
               if not path.is_file():
-                  raise FileNotFoundError(f"Missing layout: {path}")
+                  raise FileNotFoundError(str(path))
 
               content = path.read_text(encoding="utf-8")
               target = 'android:id="@id/home_cards_row"'
-              replacement = target + ' android:visibility="gone"'
 
-              if content.count(target) != 1:
-                  raise RuntimeError(
-                      f"Expected exactly one home_cards_row in {path}"
-                  )
+              if target not in content:
+                  if 'android:id="@id/home_cards_row" android:visibility="gone"' in content:
+                      continue
+                  raise RuntimeError(f"Home cards row not found: {path}")
 
-              if 'android:id="@id/home_cards_row" android:visibility="gone"' not in content:
-                  content = content.replace(target, replacement, 1)
+              content = content.replace(
+                  target,
+                  target + ' android:visibility="gone"',
+                  1
+              )
 
               path.write_text(content, encoding="utf-8")
-              print(f"Hidden Home cards row: {path}")
+              print("Hidden:", path)
 
-          print("Browser Resources and Manager Home cards hidden.")
-          print("Sidebar navigation has not been modified.")
-          PY
-
-      - name: Change Application Name
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          manifest = "decoded/AndroidManifest.xml"
-          ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", ns)
-
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          app = root.find("application")
-
-          if app is None:
-              raise RuntimeError("Application element not found")
-
-          app.set("{" + ns + "}label", "COLD LAUNCHER")
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Home cards hidden; sidebar navigation untouched.")
           PY
 
       - name: Rebuild APK
@@ -118,6 +206,11 @@ jobs:
           $ANDROID_HOME/build-tools/35.0.0/zipalign \
             -f -v 4 unsigned.apk aligned.apk
 
+      - name: Verify Package ID
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging aligned.apk | head -n 1
+          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging aligned.apk | grep -F "com.stackpulsedevs.coldlauncher"
+
       - name: Generate Keystore
         run: |
           keytool -genkeypair -v \
@@ -128,7 +221,7 @@ jobs:
             -validity 10000 \
             -storepass coldlauncher123 \
             -keypass coldlauncher123 \
-            -dname "CN=COLD LAUNCHER, OU=Android, O=COLD, L=India, S=India, C=IN"
+            -dname "CN=StackPulseDevs, OU=ColdLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
 
       - name: Sign APK
         run: |
@@ -152,3 +245,4 @@ jobs:
           path: COLD-LAUNCHER-1.6.0.apk
           retention-days: 30
           if-no-files-found: error
+          
