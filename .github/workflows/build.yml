@@ -65,21 +65,21 @@ jobs:
           set -e
           java -jar apktool.jar d -f input/original.apk -o decoded
 
-      - name: Apply repo layout changes
+      - name: Apply repo layout, drawable, and mipmap changes
         run: |
           set -e
           RES_DIR=$(find . -maxdepth 4 -type d -path "*/app_pojavlauncher/src/main/res" | head -n 1)
           if [ -n "$RES_DIR" ] && [ -d "$RES_DIR" ]; then
-            for dir in "$RES_DIR"/layout*; do
+            for dir in "$RES_DIR"/layout* "$RES_DIR"/drawable* "$RES_DIR"/mipmap*; do
               if [ -d "$dir" ]; then
                 base=$(basename "$dir")
                 mkdir -p "decoded/res/$base"
                 cp -r "$dir"/* "decoded/res/$base/" 2>/dev/null || true
               fi
             done
-            echo "Copied layout changes from $RES_DIR into decoded/res."
+            echo "Copied layout/drawable/mipmap changes from $RES_DIR into decoded/res."
           else
-            echo "No layout changes directory found, skipping."
+            echo "No res changes directory found, skipping."
           fi
 
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
