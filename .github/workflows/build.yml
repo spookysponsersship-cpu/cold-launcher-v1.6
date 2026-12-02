@@ -1,5 +1,5 @@
 
-name: Build COLD LAUNCHER 1.6.0
+name: Build COLD LAUNCHER 1.6.0 FIXED
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Rebranded APK
+    name: Build Fixed Rebranded APK
     runs-on: ubuntu-22.04
     timeout-minutes: 60
 
@@ -64,38 +64,27 @@ jobs:
 
           ROOT = Path("decoded")
           MANIFEST = ROOT / "AndroidManifest.xml"
-
           NEW_PACKAGE = "com.stackpulsedevs.coldlauncher"
 
           ns = "http://schemas.android.com/apk/res/android"
           ET.register_namespace("android", ns)
 
           tree = ET.parse(MANIFEST)
-          manifest_root = tree.getroot()
+          root = tree.getroot()
 
-          OLD_PACKAGE = manifest_root.get("package")
+          OLD_PACKAGE = root.get("package")
           if not OLD_PACKAGE:
-              raise RuntimeError("Original package ID not found")
+              raise RuntimeError("Original package not found")
 
-          if OLD_PACKAGE == NEW_PACKAGE:
-              raise RuntimeError("Package ID is already changed")
+          root.set("package", NEW_PACKAGE)
 
-          print("Old package:", OLD_PACKAGE)
-          print("New package:", NEW_PACKAGE)
-
-          manifest_root.set("package", NEW_PACKAGE)
-
-          app = manifest_root.find("application")
+          app = root.find("application")
           if app is None:
               raise RuntimeError("Application element not found")
 
           app.set("{" + ns + "}label", "COLD LAUNCHER")
 
-          tree.write(
-              MANIFEST,
-              encoding="utf-8",
-              xml_declaration=True
-          )
+          tree.write(MANIFEST, encoding="utf-8", xml_declaration=True)
 
           replacements = [
               (OLD_PACKAGE, NEW_PACKAGE),
@@ -105,7 +94,7 @@ jobs:
               ("CraftStudio", "StackPulseDevs"),
           ]
 
-          changed_files = 0
+          changed = 0
 
           for path in ROOT.rglob("*"):
               if not path.is_file():
@@ -117,9 +106,6 @@ jobs:
                   continue
 
               original = content
-
-              # Preserve external URLs so existing service links
-              # are not accidentally broken by branding changes.
               urls = []
 
               def save_url(match):
@@ -140,26 +126,56 @@ jobs:
                       flags=re.IGNORECASE
                   )
 
-              for index, url in enumerate(urls):
+              for i, url in enumerate(urls):
                   content = content.replace(
-                      f"__PRESERVED_URL_{index}__",
-                      url
+                      f"__PRESERVED_URL_{i}__", url
                   )
 
               if content != original:
                   path.write_text(content, encoding="utf-8")
-                  changed_files += 1
+                  changed += 1
 
-          # Ensure the final manifest still has the intended package.
-          check_tree = ET.parse(MANIFEST)
-          check_root = check_tree.getroot()
-
-          if check_root.get("package") != NEW_PACKAGE:
+          check = ET.parse(MANIFEST).getroot()
+          if check.get("package") != NEW_PACKAGE:
               raise RuntimeError("Package ID verification failed")
 
-          print("Rebranded files:", changed_files)
-          print("Package ID verified:", NEW_PACKAGE)
-          print("Application label: COLD LAUNCHER")
+          print("Rebranding complete:", changed, "files")
+          print("Package:", NEW_PACKAGE)
+          PY
+
+      - name: Fix Manifest Class Name Case
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          manifest = Path("decoded/AndroidManifest.xml")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+
+          lower = "com.stackpulsedevs.coldlauncher."
+          actual = "com.StackPulseDevs.coldlauncher."
+
+          for element in root.iter():
+              for key, value in list(element.attrib.items()):
+                  if key == "package":
+                      continue
+                  if lower in value:
+                      element.set(key, value.replace(lower, actual))
+
+          tree.write(
+              manifest,
+              encoding="utf-8",
+              xml_declaration=True
+          )
+
+          check = ET.parse(manifest).getroot()
+
+          if check.get("package") != "com.stackpulsedevs.coldlauncher":
+              raise RuntimeError("Package ID changed unexpectedly")
+
+          print("Manifest class references fixed.")
+          print("Application package remains lowercase.")
           PY
 
       - name: Hide Home Screen Cards
@@ -179,21 +195,19 @@ jobs:
               content = path.read_text(encoding="utf-8")
               target = 'android:id="@id/home_cards_row"'
 
-              if target not in content:
-                  if 'android:id="@id/home_cards_row" android:visibility="gone"' in content:
-                      continue
+              if target in content:
+                  content = content.replace(
+                      target,
+                      target + ' android:visibility="gone"',
+                      1
+                  )
+                  path.write_text(content, encoding="utf-8")
+              elif 'android:visibility="gone"' not in content:
                   raise RuntimeError(f"Home cards row not found: {path}")
 
-              content = content.replace(
-                  target,
-                  target + ' android:visibility="gone"',
-                  1
-              )
-
-              path.write_text(content, encoding="utf-8")
               print("Hidden:", path)
 
-          print("Home cards hidden; sidebar navigation untouched.")
+          print("Home cards hidden.")
           PY
 
       - name: Rebuild APK
@@ -241,7 +255,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: COLD-LAUNCHER-1.6.0
+          name: COLD-LAUNCHER-1.6.0-FIXED
           path: COLD-LAUNCHER-1.6.0.apk
           retention-days: 30
           if-no-files-found: error
