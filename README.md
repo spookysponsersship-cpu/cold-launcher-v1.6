@@ -1,12 +1,12 @@
 <div align="center">
 
-<img src="assets/readme/logo.png" alt="CS Launcher Plus" width="140">
+<img src="assets/readme/logo.png" alt="ColdLauncher" width="140">
 
-# CS Launcher Plus
+# ColdLauncher
 
-**Minecraft: Java Edition on Android — fast, modern, and now with two engines.**
+**Minecraft: Java Edition on Android — fast, modern, and dual-engine.**
 
-<sub>by CRAFT STUDIO</sub>
+<sub>by <strong>StackPulse Devs</strong></sub>
 
 <br>
 
@@ -24,168 +24,147 @@
 &nbsp;
 <a href="https://discord.gg/dmteYqZZyY"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
 &nbsp;
-<a href="https://youtube.com/@craft-studio-official"><img src="https://img.shields.io/badge/YouTube-Craft%20Studio-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube"></a>
+<a href="https://youtube.com/@craft-studio-official"><img src="https://img.shields.io/badge/YouTube-StackPulse%20Devs-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube"></a>
 &nbsp;
-<a href="https://official.craftstudios.site"><img src="https://img.shields.io/badge/Website-craftstudios.site-16161A?style=for-the-badge" alt="Website"></a>
+<a href="https://official.craftstudios.site"><img src="https://img.shields.io/badge/Website-stackpulsedevs.site-16161A?style=for-the-badge" alt="Website"></a>
 
 <br><br>
 
-<img src="assets/readme/screenshots/home.png" alt="CS Launcher Plus — home" width="100%">
+<img src="assets/readme/screenshots/home.png" alt="ColdLauncher — home" width="100%">
 
 </div>
 
 ---
 
-## What is CS Launcher Plus?
+## Overview
 
-CS Launcher Plus lets you play **Minecraft: Java Edition** on your Android phone or tablet — every
-version from the earliest alphas to the newest **26.x** snapshots, with Forge, Fabric, NeoForge, Quilt,
-OptiFine, shaders, resource packs and modpacks from Modrinth and CurseForge.
+**ColdLauncher** brings **Minecraft: Java Edition** to Android phones and tablets — supporting every version from early alphas to the latest **26.x** snapshots, complete with Forge, Fabric, NeoForge, Quilt, OptiFine, shaders, resource packs, and modpacks from Modrinth and CurseForge.
 
-Version **1.6** is the biggest update so far: a second game engine written in Rust, a built-in friends
-system, one-tap multiplayer hosting and voice chat — all inside the launcher you already know.
+Version **1.6** introduces a major leap forward: a second game engine written in Rust, a built-in friends system, one-tap multiplayer hosting, and integrated voice chat — all inside one streamlined launcher.
 
-> You need your own Minecraft: Java Edition account to play online. CS Launcher Plus is not affiliated
-> with Mojang Studios or Microsoft and ships none of their code or assets.
+> **Disclaimer:** You need a valid Minecraft: Java Edition account to play online. ColdLauncher is not affiliated with Mojang Studios or Microsoft and does not bundle their proprietary code or assets.
 
 ---
 
-## What's new in 1.6
+## What's New in 1.6
 
-### CS Rust Edition — a second engine
+### Cold Rust Edition — Second Game Engine
 
-<img src="assets/readme/screenshots/cs-rust-edition.png" alt="CS Rust Edition" width="100%">
+<img src="assets/readme/screenshots/cs-rust-edition.png" alt="Cold Rust Edition" width="100%">
 
-**CS Rust Edition** (shown in the app as **CS Engine — Powered by Craft Studio**) is a complete Minecraft
-Java 26.3 client rewritten in Rust and rendered with Vulkan. No Java runtime, no translation layers,
-far less memory — it starts in seconds and runs smoothly on phones that struggle with the Java engine.
+**Cold Rust Edition** (displayed in-app as **Cold Engine — Powered by StackPulse Devs**) is a complete Minecraft Java 26.3 client rewritten in Rust and rendered via Vulkan. Without a Java runtime or heavy translation layers, it uses far less memory, boots in seconds, and runs smoothly on lower-spec devices.
 
-- Pick it when you create a profile: **Java engine** or **CS Rust Edition**, side by side.
-- Same CS controls, cursor, keyboard and settings in both engines.
-- Sandboxed `.hmod` mods, shaders and resource packs, a built-in mod browser.
-- Craft Studio title screen, loading screen and in-game menu with your 3D skin.
-- Android 9+ · 64-bit (arm64). Source: [craftstudioteam/cs-rust-edition-](https://github.com/craftstudioteam/cs-rust-edition-) (MIT).
+- **Side-by-side engines:** Choose between the **Java engine** and **Cold Rust Edition** directly during profile creation.
+- **Unified controls & UX:** Consistent controls, custom cursor, keyboard layout, and settings across both engines.
+- **Native mod support:** Sandboxed `.hmod` mods, shaders, resource packs, and a built-in mod browser.
+- **Custom identity:** StackPulse Devs title screen, loading screen, and in-game menu featuring your 3D skin.
+- **Target platform:** Android 9+ · 64-bit (`arm64`). Source: [craftstudioteam/cs-rust-edition-](https://github.com/craftstudioteam/cs-rust-edition-) (MIT).
 
-### CS Friends
+### Cold Friends
 
-<img src="assets/readme/screenshots/friends.png" alt="CS Friends" width="100%">
+<img src="assets/readme/screenshots/friends.png" alt="Cold Friends" width="100%">
 
-A friends system that lives in the launcher **and** in the game.
+A seamless friends system built into both the launcher and the game.
 
-- Create a free CS username and password (only needed for friends; a local account is enough to play).
-- Friend requests, online status, direct messages and a notification bell next to your account.
-- **Invites that work**: a friend hosts a world, you get a 🟢 *Join World* card, tap, and the launcher
-  installs the right version, starts the game and joins automatically.
-- Skin sharing between friends; chat bubbles above players in CS Rust Edition.
-- The launcher and the engine each have their own friends panel with the same features.
+- **Easy account setup:** Create a free Cold username and password just for social features (a local account still works for solo play).
+- **Social & live alerts:** Send friend requests, check online status, send direct messages, and track alerts via the notification bell.
+- **Instant world invites:** Tap a friend's 🟢 *Join World* card to automatically install the required version, launch the game, and connect.
+- **In-world extras:** Share skins with friends and see chat bubbles above players in Cold Rust Edition.
+- **Dual access:** Available inside both the launcher and the game engine with matching features.
 
-### CS Multiplayer — host from your phone
+### Cold Multiplayer — Host From Your Phone
 
-<img src="assets/readme/screenshots/multiplayer.png" alt="CS Multiplayer" width="100%">
+<img src="assets/readme/screenshots/multiplayer.png" alt="Cold Multiplayer" width="100%">
 
-- **Host a world** with one tap. Your singleplayer world becomes a public server through the free
-  **e4mc** relay — no port forwarding, no VPN, no PC.
-- Works in both engines; host sees a guest list and can kick a guest.
-- Join a friend's host straight from an invite, or share the address with anyone.
-- Server icon for your hosted world; Discord Rich Presence shows the server you are on.
+- **One-tap hosting:** Turn a singleplayer world into a public session via the free **e4mc** relay — no port forwarding, VPN, or PC required.
+- **Cross-engine support:** Works across engines, with a guest list and kick controls for the host.
+- **Easy joining:** Join friends directly through invites or share your server address with others.
+- **Rich status:** Custom server icon support and Discord Rich Presence showing your active server or world.
 
-### Built-in Voice Chat
+### Built-In Voice Chat
 
-- Push-to-talk / open mic voice chat inside the game, no extra app.
-- Password-protected **voice groups** with invites and per-player mute — the same model as
-  Simple Voice Chat servers.
+- **In-game audio:** Push-to-talk or open-mic voice chat directly inside the game with no third-party apps needed.
+- **Voice groups:** Create password-protected voice groups with invites and per-player mute controls, modeled after Simple Voice Chat.
 
-### Everything else in 1.6
+### More Highlights in 1.6
 
-| Area | What changed |
+| Category | Key Improvements |
 |:--|:--|
-| **Renderers** | New **CSGE** renderer (Craft Studio Graphics Engine, a MobileGlues build with 26.3 shader fixes) next to Holy GL4ES, LTW, MobileGlues, Zink and Virgl. Per-renderer icons and a redesigned renderer picker. |
-| **Cursor** | Your own in-game pointer: any image, click point, size — for both engines. |
-| **Controls** | CS Control System on both engines; keybinds page; cursor behaves like PojavLauncher. |
-| **Accounts** | Local accounts by default; Microsoft, Ely.by and custom Yggdrasil servers (authlib-injector) with one-field "Add auth server". Animated account creation, Steve as default skin, skin editor. |
-| **Profiles** | New create-profile flow (engine choice, every loader version listed, Horizon install inside the same flow), edit profile with "Open folder", per-profile icons, home shortcuts that start the game directly. |
-| **Content** | Mod/modpack/shader/resource-pack browser (Modrinth + CurseForge), OptiFine profiles, Thorium recommended-mod card, native mods pipeline for CS Rust Edition. |
-| **Play** | "Downloading" only when something really downloads, rocket "Launching" animation, auto download + start, crash post-mortem with fixes. |
-| **Play Time & Discord** | Redesigned Play Time page (both engines count). Discord Rich Presence: home, launching, menu, world, LAN or server with the profile's icon; link/unlink optional. |
-| **Settings** | New Settings hub with uniform cards; redesigned sub-pages; Storage (scoped or default) front and centre; Updates → **Update to Pro**. |
-| **Languages** | English, Hinglish, Hindi and ten more. |
-| **Polish** | Premium dark design system, smooth animations everywhere, first-launch terms and tutorial, About page with full credits and licenses. |
+| **Renderers** | Added **ColdGE** (Cold Graphics Engine, a MobileGlues build with 26.3 shader fixes) alongside Holy GL4ES, LTW, MobileGlues, Zink, and Virgl, with per-renderer icons and a refreshed picker. |
+| **Cursor** | Custom in-game pointer supporting custom images, click points, and sizing across both engines. |
+| **Controls** | Unified control system on both engines, dedicated keybinds screen, and familiar launcher cursor behavior. |
+| **Accounts** | Local accounts by default, plus Microsoft, Ely.by, and custom Yggdrasil servers (`authlib-injector`) via one-field auth server setup, animated creation, default Steve skin, and skin editor. |
+| **Profiles** | Streamlined profile creation (engine selection, full loader version list, inline Horizon setup), profile editor with **Open folder**, custom icons, and direct home launch shortcuts. |
+| **Content** | Integrated browser for mods, modpacks, shaders, and resource packs (Modrinth + CurseForge), OptiFine profiles, Thorium recommended-mod card, and native `.hmod` support for Cold Rust Edition. |
+| **Launch Flow** | Accurate "Downloading" indicator only when files are actually fetched, rocket "Launching" animation, automatic download + launch, and crash diagnostics with actionable fixes. |
+| **Play Time & RPC** | Redesigned Play Time tracker covering both engines, plus optional Discord Rich Presence for home, launching, menu, world, LAN, or server with profile icons. |
+| **Settings** | Unified Settings hub with consistent cards, updated sub-pages, prominent Storage management (scoped or default), and **Update to Pro** under Updates. |
+| **Languages** | Supports English, Hinglish, Hindi, and ten additional languages. |
+| **Polish** | Dark UI system, smooth animations, first-launch terms and onboarding guide, and an About screen with full credits and licenses. |
 
 ---
 
 ## Screenshots
 
-| Home | Create profile |
+| Home | Create Profile |
 |:--:|:--:|
-| <img src="assets/readme/screenshots/home.png" width="100%"> | <img src="assets/readme/screenshots/create-profile.png" width="100%"> |
+| <img src="assets/readme/screenshots/home.png" alt="Home screen" width="100%"> | <img src="assets/readme/screenshots/create-profile.png" alt="Create profile screen" width="100%"> |
 
-| Friends | Host a world |
+| Friends | Host a World |
 |:--:|:--:|
-| <img src="assets/readme/screenshots/friends.png" width="100%"> | <img src="assets/readme/screenshots/multiplayer.png" width="100%"> |
+| <img src="assets/readme/screenshots/friends.png" alt="Friends screen" width="100%"> | <img src="assets/readme/screenshots/multiplayer.png" alt="Multiplayer hosting screen" width="100%"> |
 
-| CS Rust Edition in game | Settings |
+| Cold Rust Edition In-Game | Settings |
 |:--:|:--:|
-| <img src="assets/readme/screenshots/cs-rust-edition.png" width="100%"> | <img src="assets/readme/screenshots/settings.png" width="100%"> |
+| <img src="assets/readme/screenshots/cs-rust-edition.png" alt="Cold Rust Edition gameplay" width="100%"> | <img src="assets/readme/screenshots/settings.png" alt="Settings screen" width="100%"> |
 
 ---
 
-## Install
+## Installation
 
-1. Download `CS-Launcher-Plus-release.apk` from the
-   [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
-2. Allow installs from your browser / file manager if Android asks.
-3. Open the launcher, accept the terms, add an account (local is fine) and press **PLAY**.
+1. Download `ColdLauncher-release.apk` from the [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
+2. Enable app installations from your browser or file manager if prompted by Android.
+3. Launch **ColdLauncher**, accept the terms, add an account (a local account works right away), and tap **PLAY**.
 
-**Requirements**
+### System Requirements
 
-| | Java engine | CS Rust Edition |
+| Requirement | Java Engine | Cold Rust Edition |
 |:--|:--|:--|
-| Android | 5.0+ | 9.0+ |
-| CPU | arm64, arm32, x86_64 | arm64 |
-| RAM | 2 GB (4 GB for mods / 1.17+) | 2 GB |
-| Storage | ~1 GB + game files | ~300 MB + game files |
+| **Android** | 5.0+ | 9.0+ |
+| **Architecture** | `arm64`, `arm32`, `x86_64` | `arm64` |
+| **RAM** | 2 GB (4 GB recommended for mods / 1.17+) | 2 GB |
+| **Storage** | ~1 GB + game data | ~300 MB + game data |
 
 ---
 
 ## Compatibility
 
-- **Game versions:** rd-132211 → 26.x snapshots (Java engine); 26.3 (CS Rust Edition).
-- **Mod loaders (Java engine):** Forge, NeoForge, Fabric, Quilt, OptiFine.
-- **CS Rust Edition** runs sandboxed `.hmod` mods only — Fabric/Forge/NeoForge Java mods do **not** run on it.
-- **Servers:** any Java Edition server; hosted worlds via e4mc. Third-party clients may be disallowed by
-  some servers' rules — check before you join.
+- **Minecraft Versions:** `rd-132211` through `26.x` snapshots on the Java engine; `26.3` on Cold Rust Edition.
+- **Mod Loaders (Java Engine):** Forge, NeoForge, Fabric, Quilt, and OptiFine.
+- **Cold Rust Edition Mods:** Runs sandboxed `.hmod` mods only — Fabric, Forge, and NeoForge Java mods are not supported on this engine.
+- **Multiplayer Servers:** Compatible with standard Java Edition servers and `e4mc` hosted worlds. Always check individual server rules regarding custom or third-party clients before joining.
 
 ---
 
-## Community
+## Community & Links
 
-- **Discord:** <https://discord.gg/dmteYqZZyY> — support, Pro upgrade, announcements
-- **YouTube:** <https://youtube.com/@craft-studio-official> — tutorials and showcases
+- **Discord:** <https://discord.gg/dmteYqZZyY> — support, Pro upgrades, and announcements
+- **YouTube:** <https://youtube.com/@craft-studio-official> — guides, updates, and showcases
 - **Website:** <https://official.craftstudios.site>
-- **Issues:** use the GitHub issue tracker of this repository; share logs with the in-app **Share log** button.
+- **Bug Reports:** Open an issue in the repository and attach logs using the in-app **Share log** button.
 
 ---
 
-## License and credits
+## License & Credits
 
-CS Launcher Plus is free software under the **GNU LGPL v3**, a fork of the
-[PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) family
-([Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)).
-**CS Rust Edition** is **MIT** licensed, derived from [Horizon](https://github.com/horizon-rust/horizon)
-by Ludovic Marie and the Horizon contributors and [Horizon Android](https://github.com/Vasysik/horizon-android)
-by Vasysik; Craft Studio's changes are published under the same license at
-[craftstudioteam/cs-rust-edition-](https://github.com/craftstudioteam/cs-rust-edition-).
+**ColdLauncher** is free software licensed under **GNU LGPL v3**, forked from the [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) ecosystem ([Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)).
+**Cold Rust Edition** is **MIT** licensed, derived from [Horizon](https://github.com/horizon-rust/horizon) by Ludovic Marie and contributors and [Horizon Android](https://github.com/Vasysik/horizon-android) by Vasysik, with modifications published at [craftstudioteam/cs-rust-edition-](https://github.com/craftstudioteam/cs-rust-edition-).
 
-Every bundled component, author and license is listed in the app under **About › Legal › Open source
-notices**, and in `NOTICE` / `assets/licenses` in this repository. Highlights: OpenJDK (GPL-2.0+CE),
-LWJGL (BSD-3), GLFW / SDL3 (zlib), Holy GL4ES, Mesa/Zink (MIT), LTW (LGPL-3), MobileGlues / CSGE (LGPL-2.1),
-wgpu, winit, e4mc (MIT/Apache-2.0), authlib-injector (AGPL-3, separate program).
+Full component attributions and licenses are available in-app under **About › Legal › Open source notices**, as well as in `NOTICE` and `assets/licenses`. Key dependencies include OpenJDK (`GPL-2.0+CE`), LWJGL (`BSD-3`), GLFW / SDL3 (`zlib`), Holy GL4ES, Mesa/Zink (`MIT`), LTW (`LGPL-3`), MobileGlues / ColdGE (`LGPL-2.1`), `wgpu`, `winit`, `e4mc` (`MIT`/`Apache-2.0`), and `authlib-injector` (`AGPL-3`, separate program).
 
-Minecraft is a trademark of Mojang Synergies AB / Microsoft. "Craft Studio", "CS Launcher Plus",
-"CS Engine" and "CS Rust Edition" are Craft Studio's. Privacy policy: in the app (About › Privacy
-policy) and in `PRIVACY_POLICY_en` / `PRIVACY_POLICY_hi`.
+Minecraft is a trademark of Mojang Synergies AB / Microsoft. "StackPulse Devs", "ColdLauncher", "Cold Engine", and "Cold Rust Edition" belong to **StackPulse Devs**. Privacy policies are available in-app (**About › Privacy policy**) and in `PRIVACY_POLICY_en` / `PRIVACY_POLICY_hi`.
 
 <div align="center">
 <br>
-<sub>Made with ❤ by CRAFT STUDIO and the open source community.</sub>
+<sub>Crafted with ❤ by <strong>StackPulse Devs</strong> and the open-source community.</sub>
 </div>
