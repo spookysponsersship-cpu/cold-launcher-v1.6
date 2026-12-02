@@ -55,16 +55,38 @@ jobs:
           java -jar apktool.jar d -f original.apk -o decoded
           test -f decoded/AndroidManifest.xml
 
-      - name: Upload Decoded Home Layouts For Inspection
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLD-LAUNCHER-HOME-LAYOUTS
-          path: |
-            decoded/res/layout*/
-            decoded/res/values*/
-            decoded/apktool.yml
-          retention-days: 7
-          if-no-files-found: error
+      - name: Hide Browser Resources and Manager Home Cards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          layouts = [
+              Path("decoded/res/layout/fragment_right_pane_home.xml"),
+              Path("decoded/res/layout-v22/fragment_right_pane_home.xml"),
+          ]
+
+          for path in layouts:
+              if not path.is_file():
+                  raise FileNotFoundError(f"Missing layout: {path}")
+
+              content = path.read_text(encoding="utf-8")
+              target = 'android:id="@id/home_cards_row"'
+              replacement = target + ' android:visibility="gone"'
+
+              if content.count(target) != 1:
+                  raise RuntimeError(
+                      f"Expected exactly one home_cards_row in {path}"
+                  )
+
+              if 'android:id="@id/home_cards_row" android:visibility="gone"' not in content:
+                  content = content.replace(target, replacement, 1)
+
+              path.write_text(content, encoding="utf-8")
+              print(f"Hidden Home cards row: {path}")
+
+          print("Browser Resources and Manager Home cards hidden.")
+          print("Sidebar navigation has not been modified.")
+          PY
 
       - name: Change Application Name
         run: |
@@ -130,4 +152,3 @@ jobs:
           path: COLD-LAUNCHER-1.6.0.apk
           retention-days: 30
           if-no-files-found: error
-          
