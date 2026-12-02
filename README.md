@@ -22,9 +22,7 @@
 
 <a href="https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest"><img src="https://img.shields.io/badge/Download%20APK-Latest%20Release-1f6feb?style=for-the-badge&logo=github&logoColor=white" alt="Download APK"></a>
 &nbsp;
-<a href="https://discord.gg/dmteYqZZyY"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
-&nbsp;
-<a href="https://youtube.com/@craft-studio-official"><img src="https://img.shields.io/badge/YouTube-StackPulse%20Devs-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="YouTube"></a>
+<a href="https://discord.gg/bv2P5v7J4Y"><img src="https://img.shields.io/badge/Discord-Join%20the%20community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>
 &nbsp;
 <a href="https://official.craftstudios.site"><img src="https://img.shields.io/badge/Website-stackpulsedevs.site-16161A?style=for-the-badge" alt="Website"></a>
 
@@ -148,10 +146,8 @@ A seamless friends system built into both the launcher and the game.
 
 ## Community & Links
 
-- **Discord:** <https://discord.gg/dmteYqZZyY> — support, Pro upgrades, and announcements
-- **YouTube:** <https://youtube.com/@craft-studio-official> — guides, updates, and showcases
+- **Discord:** <https://discord.gg/bv2P5v7J4Y> — support, Pro upgrades, and announcements
 - **Website:** <https://official.craftstudios.site>
-- **Bug Reports:** Open an issue in the repository and attach logs using the in-app **Share log** button.
 
 ---
 
