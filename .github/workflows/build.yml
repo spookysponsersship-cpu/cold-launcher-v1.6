@@ -303,6 +303,72 @@ jobs:
               print(f"Injected {len(additions)} styles into {styles_path}.")
           EOF
 
+      - name: Auto-add missing @string entries for layout and drawable XMLs
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import os
+          import re
+
+          defined_strings = set()
+          string_def_pattern = re.compile(r'<string\b[^>]*\bname="([^"]+)"')
+          for root, _, files in os.walk("decoded/res"):
+              if os.path.basename(root).startswith("values"):
+                  for fname in files:
+                      if fname.endswith(".xml"):
+                          fpath = os.path.join(root, fname)
+                          try:
+                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                  txt = f.read()
+                              for m in string_def_pattern.finditer(txt):
+                                  defined_strings.add(m.group(1))
+                          except Exception:
+                              pass
+
+          referenced_strings = set()
+          string_ref_pattern = re.compile(r'@string/([a-zA-Z0-9_]+)')
+          for sub in ("layout", "drawable"):
+              for root, _, files in os.walk("decoded/res"):
+                  if os.path.basename(root).startswith(sub):
+                      for fname in files:
+                          if fname.endswith(".xml"):
+                              fpath = os.path.join(root, fname)
+                              try:
+                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                      txt = f.read()
+                                  for m in string_ref_pattern.finditer(txt):
+                                      referenced_strings.add(m.group(1))
+                              except Exception:
+                                  pass
+
+          missing = sorted(s for s in referenced_strings if s not in defined_strings)
+          print(f"Found {len(missing)} missing @string references: {missing}")
+
+          if missing:
+              strings_path = "decoded/res/values/strings.xml"
+              os.makedirs(os.path.dirname(strings_path), exist_ok=True)
+              if os.path.exists(strings_path):
+                  with open(strings_path, "r", encoding="utf-8", errors="ignore") as f:
+                      content = f.read()
+              else:
+                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+
+              additions = []
+              for s in missing:
+                  readable = s.replace("_", " ").strip().title()
+                  additions.append(f'    <string name="{s}">{readable}</string>')
+
+              block = "\n" + "\n".join(additions) + "\n"
+              if "</resources>" in content:
+                  content = content.replace("</resources>", block + "</resources>", 1)
+              else:
+                  content = content + "\n<resources>" + block + "</resources>\n"
+
+              with open(strings_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+              print(f"Injected {len(additions)} strings into {strings_path}.")
+          EOF
+
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
         run: |
           set -e
@@ -403,24 +469,4 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -dname "CN=COLD LAUNCHER, O=Cold, C=IN"
-
-          "$BUILD_TOOLS_DIR/zipalign" -p 4 unsigned.apk aligned.apk
-
-          "$BUILD_TOOLS_DIR/apksigner" sign \
-            --ks cold-key.jks \
-            --ks-pass pass:android \
-            --key-pass pass:android \
-            --out out/COLD-LAUNCHER-1.6.0.apk \
-            aligned.apk
-
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose out/COLD-LAUNCHER-1.6.0.apk
-          ls -lah out/COLD-LAUNCHER-1.6.0.apk
-
-      - name: Upload signed APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLD-LAUNCHER-1.6.0-APK
-          path: out/COLD-LAUNCHER-1.6.0.apk
-          retention-days: 7
-          
+            -dname "CN
