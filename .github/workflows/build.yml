@@ -1,3 +1,4 @@
+
 name: Build COLD LAUNCHER 1.6.0 APK
 
 on:
@@ -11,21 +12,20 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Setup Android SDK
         run: |
           set -e
-
           sudo apt-get update
-          sudo apt-get install -y wget unzip curl python3
+          sudo apt-get install -y wget unzip curl
 
           mkdir -p "$HOME/android-sdk/cmdline-tools"
           cd "$HOME/android-sdk/cmdline-tools"
@@ -36,415 +36,89 @@ jobs:
 
           echo "ANDROID_HOME=$HOME/android-sdk" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$HOME/android-sdk" >> "$GITHUB_ENV"
-
           echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$HOME/android-sdk/build-tools/34.0.0" >> "$GITHUB_PATH"
 
-          yes | "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          yes | "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 
           "$HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager" \
             "platform-tools" \
             "build-tools;34.0.0"
 
-      - name: Download Original CS Launcher APK
+      - name: Download Original APK
         run: |
           set -e
-
           mkdir -p input
 
-          curl -L --fail \
+          curl -L --fail --retry 3 \
             -o input/original.apk \
-            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk"
+            https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk
 
           test -s input/original.apk
 
       - name: Download APKTool
         run: |
           set -e
-
-          curl -L --fail \
+          curl -L --fail --retry 3 \
             -o apktool.jar \
-            "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
+            https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
 
           java -jar apktool.jar --version
 
       - name: Decode Original APK
         run: |
           set -e
-
           java -jar apktool.jar d \
-            -f input/original.apk \
+            -f -r -s \
+            input/original.apk \
             -o decoded
 
-      - name: Apply Repository Resources Safely
-        run: |
-          set -e
+          test -f decoded/AndroidManifest.xml
 
-          RES_DIR=$(find . -type d \
-            -path "*/app_pojavlauncher/src/main/res" \
-            -print -quit)
-
-          if [ -z "$RES_DIR" ]; then
-            echo "ERROR: Repository res directory not found"
-            exit 1
-          fi
-
-          echo "Using resources: $RES_DIR"
-
-          python3 - "$RES_DIR" <<'PY'
-          import os
-          import sys
-          import shutil
-
-          source = sys.argv[1]
-          destination = "decoded/res"
-
-          priority = {
-              ".xml": 1,
-              ".webp": 2,
-              ".png": 3,
-              ".jpg": 4,
-              ".jpeg": 5
-          }
-
-          for folder in sorted(os.listdir(source)):
-              src_dir = os.path.join(source, folder)
-
-              if not os.path.isdir(src_dir):
-                  continue
-
-              if not (
-                  folder.startswith("layout")
-                  or folder.startswith("drawable")
-                  or folder.startswith("mipmap")
-              ):
-                  continue
-
-              for root, dirs, files in os.walk(src_dir):
-                  relative = os.path.relpath(root, src_dir)
-                  target = os.path.join(destination, folder, relative)
-
-                  os.makedirs(target, exist_ok=True)
-
-                  groups = {}
-
-                  for filename in files:
-                      if filename.endswith(".9.png"):
-                          stem = filename[:-6]
-                          ext = ".png"
-                      else:
-                          stem, ext = os.path.splitext(filename)
-
-                      groups.setdefault(stem, []).append(
-                          (filename, ext.lower())
-                      )
-
-                  for stem, candidates in groups.items():
-
-                      candidates.sort(
-                          key=lambda item: (
-                              priority.get(item[1], 99),
-                              item[0]
-                          )
-                      )
-
-                      selected = candidates[0][0]
-
-                      # Remove ALL existing formats of same resource
-                      for existing in os.listdir(target):
-                          if existing.endswith(".9.png"):
-                              existing_stem = existing[:-6]
-                          else:
-                              existing_stem = os.path.splitext(existing)[0]
-
-                          if existing_stem == stem:
-                              os.remove(os.path.join(target, existing))
-
-                      shutil.copy2(
-                          os.path.join(root, selected),
-                          os.path.join(target, selected)
-                      )
-
-                      print("REPLACED:", folder, selected)
-
-          print("Safe resource overlay completed.")
-          PY
-
-      - name: Fix Invalid Resource Names
+      - name: Change Application Name
         run: |
           set -e
 
           python3 - <<'PY'
-          import os
-          import re
+          import xml.etree.ElementTree as ET
 
-          base = "decoded/res"
-          all_names = {}
-          mapping = {}
+          path = "decoded/AndroidManifest.xml"
+          ns = "http://schemas.android.com/apk/res/android"
 
-          def get_stem(filename):
-              if filename.endswith(".9.png"):
-                  return filename[:-6]
-              return os.path.splitext(filename)[0]
+          ET.register_namespace("android", ns)
 
-          # Collect resource names
-          for root, dirs, files in os.walk(base):
-              folder = os.path.basename(root)
+          tree = ET.parse(path)
+          root = tree.getroot()
 
-              if folder.startswith("values"):
-                  continue
+          app = root.find("application")
 
-              rtype = folder.split("-")[0]
+          if app is None:
+              raise SystemExit("Application element not found")
 
-              for filename in files:
-                  stem = get_stem(filename)
-                  all_names.setdefault(rtype, set()).add(stem)
+          app.set("{" + ns + "}label", "COLD LAUNCHER")
 
-          # Build safe, consistent names
-          for rtype, names in all_names.items():
-              used = {
-                  n for n in names
-                  if re.fullmatch(r'[a-z][a-z0-9_]*', n)
-              }
-
-              for old in sorted(names):
-                  if re.fullmatch(r'[a-z][a-z0-9_]*', old):
-                      continue
-
-                  clean = re.sub(
-                      r'[^a-z0-9_]',
-                      '_',
-                      old.lower()
-                  )
-
-                  clean = re.sub(r'_+', '_', clean).strip('_')
-
-                  if not clean or not clean[0].isalpha():
-                      clean = "cold_" + clean
-
-                  candidate = clean
-                  count = 2
-
-                  while candidate in used:
-                      candidate = f"{clean}_{count}"
-                      count += 1
-
-                  used.add(candidate)
-                  mapping[(rtype, old)] = candidate
-
-          # Rename files
-          for root, dirs, files in os.walk(base):
-              folder = os.path.basename(root)
-
-              if folder.startswith("values"):
-                  continue
-
-              rtype = folder.split("-")[0]
-
-              for filename in files:
-                  old = get_stem(filename)
-                  new = mapping.get((rtype, old))
-
-                  if not new:
-                      continue
-
-                  suffix = filename[len(old):]
-                  new_name = new + suffix
-
-                  old_path = os.path.join(root, filename)
-                  new_path = os.path.join(root, new_name)
-
-                  if os.path.exists(new_path):
-                      raise SystemExit(
-                          "Rename collision: " + new_path
-                      )
-
-                  os.rename(old_path, new_path)
-                  print("RENAMED:", filename, "->", new_name)
-
-          # Update resource references
-          extensions = (
-              ".xml", ".smali", ".java",
-              ".kt", ".json", ".txt", ".properties"
+          tree.write(
+              path,
+              encoding="utf-8",
+              xml_declaration=True
           )
 
-          for root, dirs, files in os.walk("decoded"):
-              for filename in files:
-                  if not filename.endswith(extensions):
-                      continue
-
-                  path = os.path.join(root, filename)
-
-                  try:
-                      with open(path, encoding="utf-8") as f:
-                          content = f.read()
-
-                      updated = content
-
-                      for (rtype, old), new in mapping.items():
-                          updated = updated.replace(
-                              f"@{rtype}/{old}",
-                              f"@{rtype}/{new}"
-                          )
-
-                          updated = updated.replace(
-                              f"?{rtype}/{old}",
-                              f"?{rtype}/{new}"
-                          )
-
-                          updated = updated.replace(
-                              f"R.{rtype}.{old}",
-                              f"R.{rtype}.{new}"
-                          )
-
-                      if updated != content:
-                          with open(path, "w", encoding="utf-8") as f:
-                              f.write(updated)
-
-                  except (UnicodeDecodeError, OSError):
-                      pass
-
-          print("Invalid resource names fixed.")
-          PY
-
-      - name: Validate Resource Filenames
-        run: |
-          set -e
-
-          python3 - <<'PY'
-          import os
-          import re
-
-          errors = []
-
-          for root, dirs, files in os.walk("decoded/res"):
-              if os.path.basename(root).startswith("values"):
-                  continue
-
-              for filename in files:
-                  stem = (
-                      filename[:-6]
-                      if filename.endswith(".9.png")
-                      else os.path.splitext(filename)[0]
-                  )
-
-                  if not re.fullmatch(r'[a-z][a-z0-9_]*', stem):
-                      errors.append(os.path.join(root, filename))
-
-          if errors:
-              print("\n".join(errors))
-              raise SystemExit("Invalid resource filenames remain.")
-
-          print("Resource filename validation passed.")
-          PY
-
-      - name: Rebrand COLD LAUNCHER
-        run: |
-          set -e
-
-          python3 - <<'PY'
-          import os
-
-          replacements = [
-              ("CS Launcher Plus 1.6", "COLD LAUNCHER 1.6"),
-              ("CS-Launcher-Plus-1.6", "COLD-LAUNCHER-1.6"),
-              ("CS Launcher Plus", "COLD LAUNCHER"),
-              ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
-              ("CSLauncherPlus", "COLDLAUNCHER"),
-              ("CS Launcher", "COLD LAUNCHER"),
-              ("CS LAUNCHER", "COLD LAUNCHER")
-          ]
-
-          extensions = (
-              ".xml", ".smali", ".json",
-              ".txt", ".yml", ".properties"
-          )
-
-          for root, dirs, files in os.walk("decoded"):
-              for filename in files:
-                  if not filename.endswith(extensions):
-                      continue
-
-                  path = os.path.join(root, filename)
-
-                  try:
-                      with open(path, encoding="utf-8") as f:
-                          content = f.read()
-
-                      updated = content
-
-                      for old, new in replacements:
-                          updated = updated.replace(old, new)
-
-                      if updated != content:
-                          with open(path, "w", encoding="utf-8") as f:
-                              f.write(updated)
-
-                  except (UnicodeDecodeError, OSError):
-                      pass
-
-          print("Rebranding completed.")
-          PY
-
-      - name: Set Application Name
-        run: |
-          set -e
-
-          python3 - <<'PY'
-          import os
-          import re
-
-          path = "decoded/res/values/strings.xml"
-
-          if not os.path.exists(path):
-              raise SystemExit("strings.xml not found")
-
-          with open(path, encoding="utf-8") as f:
-              content = f.read()
-
-          pattern = (
-              r'(<string\b[^>]*\bname="app_name"[^>]*>)'
-              r'.*?'
-              r'(</string>)'
-          )
-
-          updated, count = re.subn(
-              pattern,
-              r'\1COLD LAUNCHER\2',
-              content,
-              count=1,
-              flags=re.DOTALL
-          )
-
-          if count == 0:
-              raise SystemExit("app_name resource not found")
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.write(updated)
-
-          print("Application name updated.")
+          print("Application name changed.")
           PY
 
       - name: Rebuild APK
         run: |
           set -e
 
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
-
-          java -jar apktool.jar b decoded \
-            --aapt "$BUILD_TOOLS/aapt2" \
-            -o unsigned.apk
+          java -jar apktool.jar b decoded -o unsigned.apk
 
           test -s unsigned.apk
-
-          echo "APK rebuild successful."
-          ls -lh unsigned.apk
 
       - name: Zipalign and Sign APK
         run: |
           set -e
 
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          BT="$HOME/android-sdk/build-tools/34.0.0"
 
           mkdir -p out
 
@@ -456,13 +130,11 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -dname "CN=COLD LAUNCHER, O=COLD, C=IN"
+            -dname "CN=COLD LAUNCHER"
 
-          "$BUILD_TOOLS/zipalign" \
-            -p -f 4 \
-            unsigned.apk aligned.apk
+          "$BT/zipalign" -p -f 4 unsigned.apk aligned.apk
 
-          "$BUILD_TOOLS/apksigner" sign \
+          "$BT/apksigner" sign \
             --ks cold-key.jks \
             --ks-key-alias cold \
             --ks-pass pass:android \
@@ -470,16 +142,14 @@ jobs:
             --out out/COLD-LAUNCHER-1.6.0.apk \
             aligned.apk
 
-          "$BUILD_TOOLS/apksigner" verify \
-            --verbose \
+          "$BT/apksigner" verify --verbose \
             out/COLD-LAUNCHER-1.6.0.apk
 
-          echo "APK signed successfully."
-
-      - name: Upload COLD LAUNCHER APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: COLD-LAUNCHER-1.6.0
           path: out/COLD-LAUNCHER-1.6.0.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
+          
