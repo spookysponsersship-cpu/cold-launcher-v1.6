@@ -17,448 +17,339 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK build-tools
+      - name: Setup Android SDK
         run: |
           set -e
+
           sudo apt-get update
-          sudo apt-get install -y wget unzip libstdc++6 zlib1g
+          sudo apt-get install -y wget unzip curl python3
 
           mkdir -p "$HOME/android-sdk/cmdline-tools"
           cd "$HOME/android-sdk/cmdline-tools"
 
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
+
           unzip -q cmdtools.zip
           rm cmdtools.zip
+
           mv cmdline-tools latest
 
-          ANDROID_HOME="$HOME/android-sdk"
-          ANDROID_SDK_ROOT="$HOME/android-sdk"
-          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/34.0.0"
+          export ANDROID_HOME="$HOME/android-sdk"
+          export ANDROID_SDK_ROOT="$HOME/android-sdk"
 
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "build-tools;34.0.0"
 
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "$BUILD_TOOLS_DIR" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/34.0.0" >> "$GITHUB_PATH"
 
       - name: Download CS Launcher Plus 1.6 APK
         run: |
           set -e
+
           mkdir -p input
-          curl -L --fail -o input/original.apk \
+
+          curl -L --fail \
+            -o input/original.apk \
             "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk"
-          ls -lah input
-          file input/original.apk
+
+          ls -lh input/original.apk
 
       - name: Download APKTool
         run: |
           set -e
-          curl -L --fail -o apktool.jar \
+
+          curl -L --fail \
+            -o apktool.jar \
             "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar"
+
           java -jar apktool.jar --version
 
       - name: Decode original APK
         run: |
           set -e
-          java -jar apktool.jar d -f input/original.apk -o decoded
 
-      - name: Apply repo layout, drawable, and mipmap changes
+          java -jar apktool.jar d \
+            -f input/original.apk \
+            -o decoded
+
+      - name: Merge ALL Android resources
         run: |
           set -e
-          RES_DIR=$(find . -maxdepth 4 -type d -path "*/app_pojavlauncher/src/main/res" | head -n 1)
-          if [ -n "$RES_DIR" ] && [ -d "$RES_DIR" ]; then
-            for dir in "$RES_DIR"/layout* "$RES_DIR"/drawable* "$RES_DIR"/mipmap*; do
-              if [ -d "$dir" ]; then
-                base=$(basename "$dir")
-                mkdir -p "decoded/res/$base"
-                cp -r "$dir"/* "decoded/res/$base/" 2>/dev/null || true
-              fi
-            done
-            echo "Copied layout/drawable/mipmap changes from $RES_DIR into decoded/res."
-          else
-            echo "No res changes directory found, skipping."
+
+          RES_DIR=$(find . -type d \
+            -path "*/app_pojavlauncher/src/main/res" \
+            -print -quit)
+
+          if [ -z "$RES_DIR" ]; then
+            echo "ERROR: Repository resource directory not found!"
+            exit 1
           fi
 
-      - name: Resolve conflicting duplicate resources
+          echo "Using resources: $RES_DIR"
+
+          export RES_DIR
+
+          python3 - <<'PY'
+          import os
+          import shutil
+          import xml.etree.ElementTree as ET
+
+          source = os.environ["RES_DIR"]
+          destination = "decoded/res"
+
+          ET.register_namespace(
+              "android",
+              "http://schemas.android.com/apk/res/android"
+          )
+          ET.register_namespace(
+              "tools",
+              "http://schemas.android.com/tools"
+          )
+
+          def resource_key(element):
+              if not isinstance(element.tag, str):
+                  return None
+
+              name = element.get("name")
+              if not name:
+                  return None
+
+              resource_type = element.get("type", "")
+              return (element.tag, name, resource_type)
+
+          def merge_values(src_file, dst_file):
+              if not os.path.exists(dst_file):
+                  os.makedirs(os.path.dirname(dst_file), exist_ok=True)
+                  shutil.copy2(src_file, dst_file)
+                  return
+
+              parser = ET.XMLParser(
+                  target=ET.TreeBuilder(insert_comments=True)
+              )
+
+              src_tree = ET.parse(src_file, parser)
+              dst_tree = ET.parse(dst_file, parser)
+
+              src_root = src_tree.getroot()
+              dst_root = dst_tree.getroot()
+
+              if src_root.tag != dst_root.tag:
+                  raise ValueError(
+                      f"Invalid resources XML: {src_file}"
+                  )
+
+              parents = {
+                  child: parent
+                  for parent in dst_root.iter()
+                  for child in parent
+              }
+
+              existing = {}
+
+              for child in dst_root:
+                  key = resource_key(child)
+                  if key:
+                      existing[key] = child
+
+              changed = False
+
+              for incoming in src_root:
+                  key = resource_key(incoming)
+
+                  if key and key in existing:
+                      old = existing[key]
+                      parent = parents.get(old, dst_root)
+                      index = list(parent).index(old)
+                      parent.remove(old)
+                      parent.insert(index, incoming)
+                      existing[key] = incoming
+                      changed = True
+
+                  else:
+                      dst_root.append(incoming)
+                      if key:
+                          existing[key] = incoming
+                      changed = True
+
+              if changed:
+                  dst_tree.write(
+                      dst_file,
+                      encoding="utf-8",
+                      xml_declaration=True
+                  )
+
+          merged = 0
+
+          for folder in os.listdir(source):
+              src_dir = os.path.join(source, folder)
+
+              if not os.path.isdir(src_dir):
+                  continue
+
+              dst_dir = os.path.join(destination, folder)
+              os.makedirs(dst_dir, exist_ok=True)
+
+              if folder.startswith("values"):
+
+                  for root, _, files in os.walk(src_dir):
+                      relative = os.path.relpath(root, src_dir)
+                      target_root = os.path.join(dst_dir, relative)
+                      os.makedirs(target_root, exist_ok=True)
+
+                      for filename in files:
+                          src_file = os.path.join(root, filename)
+                          dst_file = os.path.join(target_root, filename)
+
+                          if filename.endswith(".xml"):
+                              merge_values(src_file, dst_file)
+                          else:
+                              shutil.copy2(src_file, dst_file)
+
+                          merged += 1
+
+              else:
+                  shutil.copytree(
+                      src_dir,
+                      dst_dir,
+                      dirs_exist_ok=True
+                  )
+                  merged += 1
+
+              print("Merged:", folder)
+
+          print("Total resource folders/files processed:", merged)
+          PY
+
+      - name: Validate Android resources
         run: |
           set -e
-          python3 - <<'EOF'
-          import os
-          from collections import defaultdict
 
-          priority = {".xml": 1, ".webp": 2, ".png": 3, ".jpg": 4, ".jpeg": 5}
-          removed = 0
+          echo "Checking important resource directories..."
 
-          for root, _, files in os.walk("decoded/res"):
-              by_stem = defaultdict(list)
-              for f in files:
-                  stem, ext = os.path.splitext(f)
-                  by_stem[stem].append((ext.lower(), f))
+          for dir in anim font color layout drawable mipmap values; do
+            if [ -d "decoded/res/$dir" ]; then
+              echo "FOUND: $dir"
+            else
+              echo "WARNING: $dir is missing"
+            fi
+          done
 
-              for stem, items in by_stem.items():
-                  if len(items) > 1:
-                      items.sort(key=lambda x: priority.get(x[0], 99))
-                      for _, fname in items[1:]:
-                          path = os.path.join(root, fname)
-                          if os.path.exists(path):
-                              os.remove(path)
-                              removed += 1
+          echo "Checking missing resource references..."
 
-          print(f"Resolved {removed} conflicting duplicate resource files.")
-          EOF
+          grep -R 'name="colorBgApp"' decoded/res/values* || true
+          grep -R 'name="colorTextSecondary"' decoded/res/values* || true
 
-      - name: Fix color conflicts between res/color and values/colors.xml
+          find decoded/res -iname '*minecraftia*' || true
+          find decoded/res -iname '*cz_cascade*' || true
+          find decoded/res -iname '*screen_slide*' || true
+
+          echo "Resource validation completed."
+
+      - name: Rebrand to COLD LAUNCHER
         run: |
           set -e
-          python3 - <<'EOF'
+
+          python3 - <<'PY'
           import os
-          import re
+          import xml.etree.ElementTree as ET
 
-          color_dir_names = set()
-          for root, _, files in os.walk("decoded/res"):
-              if os.path.basename(root).startswith("color"):
-                  for fname in files:
-                      if fname.endswith(".xml"):
-                          color_dir_names.add(os.path.splitext(fname)[0])
+          strings_dir = "decoded/res/values"
+          os.makedirs(strings_dir, exist_ok=True)
 
-          tag_pattern = re.compile(r'<(?:color|item)\b[^>]*\bname="([^"]+)"[^>]*(?:/>|>.*?</(?:color|item)>)')
-          removed_from_values = 0
-          deduped_in_values = 0
+          path = os.path.join(strings_dir, "strings.xml")
 
-          for root, _, files in os.walk("decoded/res"):
-              if os.path.basename(root).startswith("values"):
-                  for fname in files:
-                      if fname == "colors.xml" or fname.endswith("_colors.xml"):
-                          fpath = os.path.join(root, fname)
-                          try:
-                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                  content = f.read()
-                          except Exception:
-                              continue
+          if os.path.exists(path):
+              tree = ET.parse(path)
+              root = tree.getroot()
+          else:
+              root = ET.Element("resources")
+              tree = ET.ElementTree(root)
 
-                          seen_in_file = set()
+          app_name = None
 
-                          def repl(match):
-                              global removed_from_values, deduped_in_values
-                              name = match.group(1)
-                              if name in color_dir_names:
-                                  removed_from_values += 1
-                                  return ""
-                              if name in seen_in_file:
-                                  deduped_in_values += 1
-                                  return ""
-                              seen_in_file.add(name)
-                              return match.group(0)
+          for item in root.findall("string"):
+              if item.get("name") == "app_name":
+                  app_name = item
+                  break
 
-                          new_content = tag_pattern.sub(repl, content)
-                          new_content = re.sub(r'\n\s*\n+', '\n', new_content)
-                          if new_content != content:
-                              with open(fpath, "w", encoding="utf-8") as f:
-                                  f.write(new_content)
+          if app_name is None:
+              app_name = ET.SubElement(
+                  root,
+                  "string",
+                  {"name": "app_name"}
+              )
 
-          print(f"Removed {removed_from_values} res/color duplicates from values XMLs and deduped {deduped_in_values} entries.")
-          EOF
+          app_name.text = "COLD LAUNCHER"
 
-      - name: Auto-add missing @color entries for layout and drawable XMLs
-        run: |
-          set -e
-          python3 - <<'EOF'
-          import os
-          import re
+          tree.write(
+              path,
+              encoding="utf-8",
+              xml_declaration=True
+          )
 
-          defined_colors = set()
-          color_def_pattern = re.compile(r'<(?:color|item)\b[^>]*\bname="([^"]+)"')
-          for root, _, files in os.walk("decoded/res"):
-              base = os.path.basename(root)
-              if base.startswith("values"):
-                  for fname in files:
-                      if fname.endswith(".xml"):
-                          fpath = os.path.join(root, fname)
-                          try:
-                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                  txt = f.read()
-                              for m in color_def_pattern.finditer(txt):
-                                  defined_colors.add(m.group(1))
-                          except Exception:
-                              pass
-              elif base.startswith("color"):
-                  for fname in files:
-                      if fname.endswith(".xml"):
-                          defined_colors.add(os.path.splitext(fname)[0])
-
-          referenced_colors = set()
-          color_ref_pattern = re.compile(r'@color/([a-zA-Z0-9_]+)')
-          for sub in ("layout", "drawable"):
-              for root, _, files in os.walk("decoded/res"):
-                  if os.path.basename(root).startswith(sub):
-                      for fname in files:
-                          if fname.endswith(".xml"):
-                              fpath = os.path.join(root, fname)
-                              try:
-                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                      txt = f.read()
-                                  for m in color_ref_pattern.finditer(txt):
-                                      referenced_colors.add(m.group(1))
-                              except Exception:
-                                  pass
-
-          missing = sorted(c for c in referenced_colors if c not in defined_colors)
-          print(f"Found {len(missing)} missing @color references: {missing}")
-
-          fallback_map = {
-              "au_accent": "#5865F2",
-              "au_accent_fill": "#265865F2",
-              "au_accent_line": "#805865F2",
-              "au_line": "#2EFFFFFF",
-              "au_line_strong": "#55FFFFFF",
-          }
-
-          if missing:
-              colors_path = "decoded/res/values/colors.xml"
-              os.makedirs(os.path.dirname(colors_path), exist_ok=True)
-              if os.path.exists(colors_path):
-                  with open(colors_path, "r", encoding="utf-8", errors="ignore") as f:
-                      content = f.read()
-              else:
-                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
-
-              additions = []
-              for name in missing:
-                  val = fallback_map.get(name, "#40FFFFFF")
-                  additions.append(f'    <color name="{name}">{val}</color>')
-
-              block = "\n" + "\n".join(additions) + "\n"
-              if "</resources>" in content:
-                  content = content.replace("</resources>", block + "</resources>", 1)
-              else:
-                  content = content + "\n<resources>" + block + "</resources>\n"
-
-              with open(colors_path, "w", encoding="utf-8") as f:
-                  f.write(content)
-              print(f"Injected {len(additions)} colors into {colors_path}.")
-          EOF
-
-      - name: Auto-add missing @style entries for layout and drawable XMLs
-        run: |
-          set -e
-          python3 - <<'EOF'
-          import os
-          import re
-
-          defined_styles = set()
-          style_def_pattern = re.compile(r'<style\b[^>]*\bname="([^"]+)"')
-          for root, _, files in os.walk("decoded/res"):
-              if os.path.basename(root).startswith("values"):
-                  for fname in files:
-                      if fname.endswith(".xml"):
-                          fpath = os.path.join(root, fname)
-                          try:
-                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                  txt = f.read()
-                              for m in style_def_pattern.finditer(txt):
-                                  defined_styles.add(m.group(1))
-                          except Exception:
-                              pass
-
-          referenced_styles = set()
-          style_ref_pattern = re.compile(r'@style/([a-zA-Z0-9_.]+)')
-          for sub in ("layout", "drawable"):
-              for root, _, files in os.walk("decoded/res"):
-                  if os.path.basename(root).startswith(sub):
-                      for fname in files:
-                          if fname.endswith(".xml"):
-                              fpath = os.path.join(root, fname)
-                              try:
-                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                      txt = f.read()
-                                  for m in style_ref_pattern.finditer(txt):
-                                      referenced_styles.add(m.group(1))
-                              except Exception:
-                                  pass
-
-          missing = sorted(s for s in referenced_styles if s not in defined_styles)
-          print(f"Found {len(missing)} missing @style references: {missing}")
-
-          if missing:
-              styles_path = "decoded/res/values/styles.xml"
-              os.makedirs(os.path.dirname(styles_path), exist_ok=True)
-              if os.path.exists(styles_path):
-                  with open(styles_path, "r", encoding="utf-8", errors="ignore") as f:
-                      content = f.read()
-              else:
-                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
-
-              additions = [f'    <style name="{s}" />' for s in missing]
-              block = "\n" + "\n".join(additions) + "\n"
-              if "</resources>" in content:
-                  content = content.replace("</resources>", block + "</resources>", 1)
-              else:
-                  content = content + "\n<resources>" + block + "</resources>\n"
-
-              with open(styles_path, "w", encoding="utf-8") as f:
-                  f.write(content)
-              print(f"Injected {len(additions)} styles into {styles_path}.")
-          EOF
-
-      - name: Auto-add missing @string entries for layout and drawable XMLs
-        run: |
-          set -e
-          python3 - <<'EOF'
-          import os
-          import re
-
-          defined_strings = set()
-          string_def_pattern = re.compile(r'<string\b[^>]*\bname="([^"]+)"')
-          for root, _, files in os.walk("decoded/res"):
-              if os.path.basename(root).startswith("values"):
-                  for fname in files:
-                      if fname.endswith(".xml"):
-                          fpath = os.path.join(root, fname)
-                          try:
-                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                  txt = f.read()
-                              for m in string_def_pattern.finditer(txt):
-                                  defined_strings.add(m.group(1))
-                          except Exception:
-                              pass
-
-          referenced_strings = set()
-          string_ref_pattern = re.compile(r'@string/([a-zA-Z0-9_]+)')
-          for sub in ("layout", "drawable"):
-              for root, _, files in os.walk("decoded/res"):
-                  if os.path.basename(root).startswith(sub):
-                      for fname in files:
-                          if fname.endswith(".xml"):
-                              fpath = os.path.join(root, fname)
-                              try:
-                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                                      txt = f.read()
-                                  for m in string_ref_pattern.finditer(txt):
-                                      referenced_strings.add(m.group(1))
-                              except Exception:
-                                  pass
-
-          missing = sorted(s for s in referenced_strings if s not in defined_strings)
-          print(f"Found {len(missing)} missing @string references: {missing}")
-
-          if missing:
-              strings_path = "decoded/res/values/strings.xml"
-              os.makedirs(os.path.dirname(strings_path), exist_ok=True)
-              if os.path.exists(strings_path):
-                  with open(strings_path, "r", encoding="utf-8", errors="ignore") as f:
-                      content = f.read()
-              else:
-                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
-
-              additions = []
-              for s in missing:
-                  readable = s.replace("_", " ").strip().title()
-                  additions.append(f'    <string name="{s}">{readable}</string>')
-
-              block = "\n" + "\n".join(additions) + "\n"
-              if "</resources>" in content:
-                  content = content.replace("</resources>", block + "</resources>", 1)
-              else:
-                  content = content + "\n<resources>" + block + "</resources>\n"
-
-              with open(strings_path, "w", encoding="utf-8") as f:
-                  f.write(content)
-              print(f"Injected {len(additions)} strings into {strings_path}.")
-          EOF
-
-      - name: Rebrand CS Launcher Plus to COLD LAUNCHER
-        run: |
-          set -e
-          python3 - <<'EOF'
-          import os
-
-          exts = (".xml", ".smali", ".json", ".txt", ".yml")
           replacements = [
               ("CS Launcher Plus 1.6", "COLD LAUNCHER 1.6"),
-              ("CS-Launcher-Plus-1.6", "COLD-LAUNCHER-1.6"),
               ("CS Launcher Plus", "COLD LAUNCHER"),
               ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
-              ("CSLauncherPlus", "COLDLAUNCHER"),
               ("CS Launcher", "COLD LAUNCHER"),
               ("CS LAUNCHER", "COLD LAUNCHER"),
           ]
 
-          for root, _, files in os.walk("decoded"):
-              for name in files:
-                  if name.endswith(exts):
-                      path = os.path.join(root, name)
-                      try:
-                          with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                              content = f.read()
-                          new_content = content
-                          for old, new in replacements:
-                              new_content = new_content.replace(old, new)
-                          if new_content != content:
-                              with open(path, "w", encoding="utf-8") as f:
-                                  f.write(new_content)
-                      except Exception:
-                          pass
-          EOF
+          for root_dir, _, files in os.walk("decoded/res"):
+              for filename in files:
+                  if not filename.endswith(".xml"):
+                      continue
 
-          grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
-          grep -R "app_name" decoded/res/values/strings.xml || true
+                  filepath = os.path.join(root_dir, filename)
 
-      - name: Fix $-prefixed resource names safely
-        run: |
-          set -e
-          python3 - <<'EOF'
-          import os
+                  try:
+                      with open(filepath, "r", encoding="utf-8") as f:
+                          content = f.read()
 
-          renamed_map = {}
-          for root, _, files in os.walk("decoded/res"):
-              for name in files:
-                  if name.startswith("$"):
-                      stem, ext = os.path.splitext(name)
-                      new_stem = "cold_" + stem.lstrip("$")
-                      new_name = new_stem + ext
-                      old_path = os.path.join(root, name)
-                      new_path = os.path.join(root, new_name)
-                      if not os.path.exists(new_path):
-                          os.rename(old_path, new_path)
-                      renamed_map[stem] = new_stem
+                      updated = content
 
-          print(f"Renamed {len(renamed_map)} $-prefixed resource names.")
+                      for old, new in replacements:
+                          updated = updated.replace(old, new)
 
-          if renamed_map:
-              exts = (".xml", ".smali", ".json", ".txt", ".yml")
-              for root, _, files in os.walk("decoded"):
-                  for name in files:
-                      if name.endswith(exts):
-                          path = os.path.join(root, name)
-                          try:
-                              with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                                  text = f.read()
-                              updated = text
-                              for old_stem, new_stem in renamed_map.items():
-                                  if old_stem in updated:
-                                      updated = updated.replace(old_stem, new_stem)
-                              if updated != text:
-                                  with open(path, "w", encoding="utf-8") as f:
-                                      f.write(updated)
-                          except Exception:
-                              pass
-          EOF
+                      if updated != content:
+                          with open(filepath, "w", encoding="utf-8") as f:
+                              f.write(updated)
+
+                  except Exception as error:
+                      print("Skipped:", filepath, error)
+
+          print("COLD LAUNCHER branding applied.")
+          PY
 
       - name: Rebuild APK with APKTool
         run: |
           set -e
-          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
-          java -jar apktool.jar b decoded --aapt "$BUILD_TOOLS_DIR/aapt2" -o unsigned.apk
-          ls -lah unsigned.apk
+
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/34.0.0"
+
+          java -jar apktool.jar b decoded \
+            --aapt "$BUILD_TOOLS_DIR/aapt2" \
+            -o unsigned.apk
+
+          test -s unsigned.apk
+
+          ls -lh unsigned.apk
 
       - name: Zipalign and sign APK
         run: |
           set -e
+
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/34.0.0"
+
           mkdir -p out
-          BUILD_TOOLS_DIR="$HOME/android-sdk/build-tools/34.0.0"
 
           keytool -genkeypair \
             -v \
@@ -469,4 +360,32 @@ jobs:
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
-            -dname "CN
+            -dname "CN=COLD LAUNCHER, OU=Android, O=COLD, L=India, ST=India, C=IN"
+
+          "$BUILD_TOOLS_DIR/zipalign" \
+            -p -f 4 \
+            unsigned.apk \
+            aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks cold-key.jks \
+            --ks-key-alias cold \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out out/COLD-LAUNCHER-1.6.0.apk \
+            aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" verify \
+            --verbose \
+            out/COLD-LAUNCHER-1.6.0.apk
+
+          ls -lh out/
+
+      - name: Upload COLD LAUNCHER APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLD-LAUNCHER-1.6.0
+          path: out/COLD-LAUNCHER-1.6.0.apk
+          if-no-files-found: error
+          retention-days: 30
+```
