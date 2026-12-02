@@ -49,7 +49,7 @@ jobs:
           set -e
           mkdir -p input
           curl -L --fail -o input/original.apk \
-            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.0.apk"
+            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk"
           ls -lah input
           file input/original.apk
 
