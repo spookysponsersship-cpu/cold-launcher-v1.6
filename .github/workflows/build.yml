@@ -89,7 +89,6 @@ jobs:
           import os
           from collections import defaultdict
 
-          # Priority order: xml > webp > png > jpg
           priority = {".xml": 1, ".webp": 2, ".png": 3, ".jpg": 4, ".jpeg": 5}
           removed = 0
 
@@ -102,7 +101,6 @@ jobs:
               for stem, items in by_stem.items():
                   if len(items) > 1:
                       items.sort(key=lambda x: priority.get(x[0], 99))
-                      # Keep highest priority item, remove duplicates
                       for _, fname in items[1:]:
                           path = os.path.join(root, fname)
                           if os.path.exists(path):
@@ -110,6 +108,79 @@ jobs:
                               removed += 1
 
           print(f"Resolved {removed} conflicting duplicate resource files.")
+          EOF
+
+      - name: Auto-add missing @color entries for layout and drawable XMLs
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import os
+          import re
+
+          defined_colors = set()
+          color_def_pattern = re.compile(r'<color\s+name="([^"]+)"')
+          for root, _, files in os.walk("decoded/res"):
+              for fname in files:
+                  if fname.endswith(".xml"):
+                      fpath = os.path.join(root, fname)
+                      try:
+                          with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                              txt = f.read()
+                          for m in color_def_pattern.finditer(txt):
+                              defined_colors.add(m.group(1))
+                      except Exception:
+                          pass
+
+          referenced_colors = set()
+          color_ref_pattern = re.compile(r'@color/([a-zA-Z0-9_]+)')
+          for sub in ("layout", "drawable"):
+              for root, _, files in os.walk("decoded/res"):
+                  if os.path.basename(root).startswith(sub):
+                      for fname in files:
+                          if fname.endswith(".xml"):
+                              fpath = os.path.join(root, fname)
+                              try:
+                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                      txt = f.read()
+                                  for m in color_ref_pattern.finditer(txt):
+                                      referenced_colors.add(m.group(1))
+                              except Exception:
+                                  pass
+
+          missing = sorted(c for c in referenced_colors if c not in defined_colors)
+          print(f"Found {len(missing)} missing @color references: {missing}")
+
+          fallback_map = {
+              "au_accent": "#5865F2",
+              "au_accent_fill": "#265865F2",
+              "au_accent_line": "#805865F2",
+              "au_line": "#2EFFFFFF",
+              "au_line_strong": "#55FFFFFF",
+          }
+
+          if missing:
+              colors_path = "decoded/res/values/colors.xml"
+              os.makedirs(os.path.dirname(colors_path), exist_ok=True)
+              if os.path.exists(colors_path):
+                  with open(colors_path, "r", encoding="utf-8", errors="ignore") as f:
+                      content = f.read()
+              else:
+                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+
+              additions = []
+              for name in missing:
+                  val = fallback_map.get(name, "#40FFFFFF")
+                  additions.append(f'    <color name="{name}">{val}</color>')
+
+              block = "\n" + "\n".join(additions) + "\n"
+              if "</resources>" in content:
+                  content = content.replace("</resources>", block + "</resources>", 1)
+              else:
+                  content = content + "\n<resources>" + block + "</resources>\n"
+
+              with open(colors_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+              print(f"Injected {len(additions)} colors into {colors_path}.")
           EOF
 
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
