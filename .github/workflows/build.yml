@@ -241,6 +241,68 @@ jobs:
               print(f"Injected {len(additions)} colors into {colors_path}.")
           EOF
 
+      - name: Auto-add missing @style entries for layout and drawable XMLs
+        run: |
+          set -e
+          python3 - <<'EOF'
+          import os
+          import re
+
+          defined_styles = set()
+          style_def_pattern = re.compile(r'<style\b[^>]*\bname="([^"]+)"')
+          for root, _, files in os.walk("decoded/res"):
+              if os.path.basename(root).startswith("values"):
+                  for fname in files:
+                      if fname.endswith(".xml"):
+                          fpath = os.path.join(root, fname)
+                          try:
+                              with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                  txt = f.read()
+                              for m in style_def_pattern.finditer(txt):
+                                  defined_styles.add(m.group(1))
+                          except Exception:
+                              pass
+
+          referenced_styles = set()
+          style_ref_pattern = re.compile(r'@style/([a-zA-Z0-9_.]+)')
+          for sub in ("layout", "drawable"):
+              for root, _, files in os.walk("decoded/res"):
+                  if os.path.basename(root).startswith(sub):
+                      for fname in files:
+                          if fname.endswith(".xml"):
+                              fpath = os.path.join(root, fname)
+                              try:
+                                  with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                                      txt = f.read()
+                                  for m in style_ref_pattern.finditer(txt):
+                                      referenced_styles.add(m.group(1))
+                              except Exception:
+                                  pass
+
+          missing = sorted(s for s in referenced_styles if s not in defined_styles)
+          print(f"Found {len(missing)} missing @style references: {missing}")
+
+          if missing:
+              styles_path = "decoded/res/values/styles.xml"
+              os.makedirs(os.path.dirname(styles_path), exist_ok=True)
+              if os.path.exists(styles_path):
+                  with open(styles_path, "r", encoding="utf-8", errors="ignore") as f:
+                      content = f.read()
+              else:
+                  content = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+
+              additions = [f'    <style name="{s}" />' for s in missing]
+              block = "\n" + "\n".join(additions) + "\n"
+              if "</resources>" in content:
+                  content = content.replace("</resources>", block + "</resources>", 1)
+              else:
+                  content = content + "\n<resources>" + block + "</resources>\n"
+
+              with open(styles_path, "w", encoding="utf-8") as f:
+                  f.write(content)
+              print(f"Injected {len(additions)} styles into {styles_path}.")
+          EOF
+
       - name: Rebrand CS Launcher Plus to COLD LAUNCHER
         run: |
           set -e
