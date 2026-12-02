@@ -31,7 +31,6 @@ jobs:
           cd "$HOME/android-sdk/cmdline-tools"
 
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdtools.zip
-
           unzip -q cmdtools.zip
           mv cmdline-tools latest
 
@@ -47,7 +46,7 @@ jobs:
             "platform-tools" \
             "build-tools;34.0.0"
 
-      - name: Download Original APK
+      - name: Download Original CS Launcher APK
         run: |
           set -e
 
@@ -77,7 +76,7 @@ jobs:
             -f input/original.apk \
             -o decoded
 
-      - name: Merge Repository Resources Safely
+      - name: Merge Repository Resources
         run: |
           set -e
 
@@ -86,10 +85,11 @@ jobs:
             -print -quit)
 
           if [ -z "$RES_DIR" ]; then
-            echo "ERROR: Repository resource directory not found!"
+            echo "ERROR: Repository res directory not found!"
             exit 1
           fi
 
+          echo "Using: $RES_DIR"
           export RES_DIR
 
           python3 - <<'PY'
@@ -104,13 +104,12 @@ jobs:
               "android",
               "http://schemas.android.com/apk/res/android"
           )
-
           ET.register_namespace(
               "tools",
               "http://schemas.android.com/tools"
           )
 
-          def get_key(element):
+          def key_of(element):
               if not isinstance(element.tag, str):
                   return None
 
@@ -119,82 +118,19 @@ jobs:
                   return None
 
               tag = element.tag.split("}")[-1]
+              resource_type = element.get("type") or tag
 
-              if tag in ("item", "public"):
-                  resource_type = element.get("type", tag)
-              else:
-                  resource_type = tag
+              return (
+                  resource_type,
+                  name,
+                  element.get("product", "")
+              )
 
-              product = element.get("product", "")
-
-              return (resource_type, name, product)
-
-          def merge_values(src_dir, dst_dir):
-              os.makedirs(dst_dir, exist_ok=True)
-
-              existing = {}
-
-              for root, _, files in os.walk(dst_dir):
-                  for filename in files:
-                      if not filename.endswith(".xml"):
-                          continue
-
-                      path = os.path.join(root, filename)
-
-                      try:
-                          tree = ET.parse(path)
-                          for item in tree.getroot():
-                              key = get_key(item)
-                              if key:
-                                  existing[key] = path
-                      except Exception as error:
-                          print("Existing XML warning:", path, error)
-                          raise
-
-              for root, _, files in os.walk(src_dir):
-                  relative = os.path.relpath(root, src_dir)
-                  target_root = os.path.join(dst_dir, relative)
-                  os.makedirs(target_root, exist_ok=True)
-
-                  for filename in files:
-                      src_file = os.path.join(root, filename)
-                      dst_file = os.path.join(target_root, filename)
-
-                      if not filename.endswith(".xml"):
-                          shutil.copy2(src_file, dst_file)
-                          continue
-
-                      src_tree = ET.parse(src_file)
-                      src_root = src_tree.getroot()
-
-                      if os.path.exists(dst_file):
-                          dst_tree = ET.parse(dst_file)
-                          dst_root = dst_tree.getroot()
-                      else:
-                          dst_root = ET.Element("resources")
-                          dst_tree = ET.ElementTree(dst_root)
-
-                      changed = False
-
-                      for item in src_root:
-                          key = get_key(item)
-
-                          if key and key in existing:
-                              print("Duplicate skipped:", key)
-                              continue
-
-                          dst_root.append(item)
-                          changed = True
-
-                          if key:
-                              existing[key] = dst_file
-
-                      if changed or not os.path.exists(dst_file):
-                          dst_tree.write(
-                              dst_file,
-                              encoding="utf-8",
-                              xml_declaration=True
-                          )
+          def parse_file(path):
+              parser = ET.XMLParser(
+                  target=ET.TreeBuilder(insert_comments=True)
+              )
+              return ET.parse(path, parser)
 
           for folder in sorted(os.listdir(source)):
               src_dir = os.path.join(source, folder)
@@ -203,45 +139,252 @@ jobs:
                   continue
 
               dst_dir = os.path.join(destination, folder)
+              os.makedirs(dst_dir, exist_ok=True)
 
-              if folder.startswith("values"):
-                  merge_values(src_dir, dst_dir)
-              else:
+              if not folder.startswith("values"):
                   shutil.copytree(
                       src_dir,
                       dst_dir,
                       dirs_exist_ok=True
                   )
+                  print("Merged:", folder)
+                  continue
 
-              print("Merged:", folder)
+              trees = {}
+              roots = {}
+              seen = {}
+              changed = set()
 
-          print("Safe resource merge completed.")
+              # Load and deduplicate existing resources
+              for root, _, files in os.walk(dst_dir):
+                  for filename in sorted(files):
+                      if not filename.endswith(".xml"):
+                          continue
+
+                      path = os.path.join(root, filename)
+                      tree = parse_file(path)
+                      xml_root = tree.getroot()
+
+                      trees[path] = tree
+                      roots[path] = xml_root
+
+                      for element in list(xml_root):
+                          key = key_of(element)
+
+                          if not key:
+                              continue
+
+                          if key in seen:
+                              previous_path, previous_element = seen[key]
+                              roots[previous_path].remove(previous_element)
+                              changed.add(previous_path)
+
+                          seen[key] = (path, element)
+
+              # Merge repository resources; source wins on conflicts
+              for root, _, files in os.walk(src_dir):
+                  relative = os.path.relpath(root, src_dir)
+                  target = os.path.join(dst_dir, relative)
+                  os.makedirs(target, exist_ok=True)
+
+                  for filename in sorted(files):
+                      src_file = os.path.join(root, filename)
+                      dst_file = os.path.join(target, filename)
+
+                      if not filename.endswith(".xml"):
+                          shutil.copy2(src_file, dst_file)
+                          continue
+
+                      src_tree = parse_file(src_file)
+                      src_root = src_tree.getroot()
+
+                      if dst_file not in trees:
+                          trees[dst_file] = ET.ElementTree(
+                              ET.Element("resources")
+                          )
+                          roots[dst_file] = trees[dst_file].getroot()
+
+                      dst_root = roots[dst_file]
+
+                      for element in src_root:
+                          key = key_of(element)
+
+                          if key and key in seen:
+                              previous_path, previous_element = seen[key]
+                              roots[previous_path].remove(previous_element)
+                              changed.add(previous_path)
+
+                          dst_root.append(element)
+
+                          if key:
+                              seen[key] = (dst_file, element)
+
+                          changed.add(dst_file)
+
+              # Write modified XML files
+              for path in changed:
+                  trees[path].write(
+                      path,
+                      encoding="utf-8",
+                      xml_declaration=True
+                  )
+
+              print("Merged values:", folder)
+
+          print("Resource merging completed.")
           PY
 
-      - name: Validate Resources
+      - name: Fix Invalid Resource Filenames
         run: |
           set -e
 
-          echo "Checking resources..."
+          python3 - <<'PY'
+          import os
+          import re
 
-          for dir in anim font color layout drawable mipmap values; do
-            if [ -d "decoded/res/$dir" ]; then
-              echo "FOUND: $dir"
-            else
-              echo "NOTICE: $dir not found"
-            fi
-          done
+          base = "decoded/res"
 
-          echo "Checking custom resources..."
+          mapping = {}
+          renamed = 0
 
-          find decoded/res -iname '*minecraftia*' || true
-          find decoded/res -iname '*cz_cascade*' || true
-          find decoded/res -iname '*screen_slide*' || true
+          def sanitize(name):
+              result = re.sub(
+                  r'[^a-z0-9_]',
+                  '_',
+                  name.lower()
+              )
 
-          grep -R 'name="colorBgApp"' decoded/res/values* || true
-          grep -R 'name="colorTextSecondary"' decoded/res/values* || true
+              result = re.sub(r'_+', '_', result).strip("_")
 
-          echo "Validation completed."
+              if not result or not result[0].isalpha():
+                  result = "cold_" + result
+
+              return result
+
+          # Rename invalid resource filenames
+          for root, dirs, files in os.walk(base):
+              folder = os.path.basename(root)
+
+              if folder.startswith("values"):
+                  continue
+
+              resource_type = folder.split("-")[0]
+
+              for filename in files:
+                  if filename.endswith(".9.png"):
+                      old_stem = filename[:-6]
+                      extension = ".9.png"
+                  else:
+                      old_stem, extension = os.path.splitext(filename)
+
+                  new_stem = sanitize(old_stem)
+
+                  if new_stem == old_stem:
+                      continue
+
+                  key = (resource_type, old_stem)
+
+                  if key not in mapping:
+                      mapping[key] = new_stem
+
+                  new_stem = mapping[key]
+                  new_name = new_stem + extension.lower()
+
+                  old_path = os.path.join(root, filename)
+                  new_path = os.path.join(root, new_name)
+
+                  counter = 2
+
+                  while os.path.exists(new_path):
+                      new_name = f"{new_stem}_{counter}{extension.lower()}"
+                      new_path = os.path.join(root, new_name)
+                      counter += 1
+
+                  os.rename(old_path, new_path)
+                  renamed += 1
+
+                  print("RENAMED:", filename, "->", new_name)
+
+          # Update resource references in XML
+          reference_pattern = re.compile(
+              r'(?P<prefix>[@?])(?P<plus>\+?)(?P<type>[A-Za-z0-9_]+)/(?P<name>[A-Za-z0-9_.$-]+)'
+          )
+
+          updated = 0
+
+          for root, _, files in os.walk(base):
+              for filename in files:
+                  if not filename.endswith(".xml"):
+                      continue
+
+                  path = os.path.join(root, filename)
+
+                  with open(path, "r", encoding="utf-8") as f:
+                      content = f.read()
+
+                  def replace_reference(match):
+                      resource_type = match.group("type")
+                      old_name = match.group("name")
+
+                      key = (resource_type, old_name)
+
+                      if key not in mapping:
+                          return match.group(0)
+
+                      return (
+                          match.group("prefix")
+                          + match.group("plus")
+                          + resource_type
+                          + "/"
+                          + mapping[key]
+                      )
+
+                  new_content = reference_pattern.sub(
+                      replace_reference,
+                      content
+                  )
+
+                  if new_content != content:
+                      with open(path, "w", encoding="utf-8") as f:
+                          f.write(new_content)
+
+                      updated += 1
+
+          print("Renamed resources:", renamed)
+          print("Updated XML references:", updated)
+          PY
+
+      - name: Validate Android Resources
+        run: |
+          set -e
+
+          python3 - <<'PY'
+          import os
+          import re
+
+          invalid = []
+
+          for root, _, files in os.walk("decoded/res"):
+              if os.path.basename(root).startswith("values"):
+                  continue
+
+              for filename in files:
+                  if filename.endswith(".9.png"):
+                      stem = filename[:-6]
+                  else:
+                      stem = os.path.splitext(filename)[0]
+
+                  if not re.fullmatch(r'[a-z][a-z0-9_]*', stem):
+                      invalid.append(os.path.join(root, filename))
+
+          if invalid:
+              for item in invalid:
+                  print("INVALID:", item)
+
+              raise SystemExit("Invalid Android resources remain.")
+
+          print("All resource filenames are valid.")
+          PY
 
       - name: Rebrand Application
         run: |
@@ -262,21 +405,21 @@ jobs:
               root = ET.Element("resources")
               tree = ET.ElementTree(root)
 
-          item = None
+          app_name = None
 
-          for element in root.findall("string"):
-              if element.get("name") == "app_name":
-                  item = element
+          for item in root.findall("string"):
+              if item.get("name") == "app_name":
+                  app_name = item
                   break
 
-          if item is None:
-              item = ET.SubElement(
+          if app_name is None:
+              app_name = ET.SubElement(
                   root,
                   "string",
                   {"name": "app_name"}
               )
 
-          item.text = "COLD LAUNCHER"
+          app_name.text = "COLD LAUNCHER"
 
           tree.write(
               path,
@@ -284,7 +427,7 @@ jobs:
               xml_declaration=True
           )
 
-          print("Application renamed to COLD LAUNCHER.")
+          print("COLD LAUNCHER branding applied.")
           PY
 
       - name: Rebuild APK
@@ -299,7 +442,7 @@ jobs:
 
           test -s unsigned.apk
 
-          echo "APK rebuild successful."
+          echo "APK rebuild completed."
 
           ls -lh unsigned.apk
 
@@ -339,9 +482,9 @@ jobs:
             --verbose \
             out/COLD-LAUNCHER-1.6.0.apk
 
-          echo "Signing completed."
+          echo "APK signing successful."
 
-      - name: Upload APK
+      - name: Upload COLD LAUNCHER APK
         uses: actions/upload-artifact@v4
         with:
           name: COLD-LAUNCHER-1.6.0
