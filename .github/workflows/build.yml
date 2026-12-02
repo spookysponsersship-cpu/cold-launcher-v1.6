@@ -119,19 +119,45 @@ jobs:
           grep -R "COLD LAUNCHER" decoded/res/values/strings.xml || true
           grep -R "app_name" decoded/res/values/strings.xml || true
 
-      - name: Clean $-prefixed resource files
+      - name: Fix $-prefixed resource names safely
         run: |
           set -e
           python3 - <<'EOF'
           import os
 
-          removed = 0
+          renamed_map = {}
           for root, _, files in os.walk("decoded/res"):
               for name in files:
                   if name.startswith("$"):
-                      os.remove(os.path.join(root, name))
-                      removed += 1
-          print(f"Removed {removed} $-prefixed resource files.")
+                      stem, ext = os.path.splitext(name)
+                      new_stem = "cold_" + stem.lstrip("$")
+                      new_name = new_stem + ext
+                      old_path = os.path.join(root, name)
+                      new_path = os.path.join(root, new_name)
+                      if not os.path.exists(new_path):
+                          os.rename(old_path, new_path)
+                      renamed_map[stem] = new_stem
+
+          print(f"Renamed {len(renamed_map)} $-prefixed resource names.")
+
+          if renamed_map:
+              exts = (".xml", ".smali", ".json", ".txt", ".yml")
+              for root, _, files in os.walk("decoded"):
+                  for name in files:
+                      if name.endswith(exts):
+                          path = os.path.join(root, name)
+                          try:
+                              with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                                  text = f.read()
+                              updated = text
+                              for old_stem, new_stem in renamed_map.items():
+                                  if old_stem in updated:
+                                      updated = updated.replace(old_stem, new_stem)
+                              if updated != text:
+                                  with open(path, "w", encoding="utf-8") as f:
+                                      f.write(updated)
+                          except Exception:
+                              pass
           EOF
 
       - name: Rebuild APK with APKTool
