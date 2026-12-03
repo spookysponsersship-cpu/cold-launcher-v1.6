@@ -63,7 +63,7 @@ jobs:
               )
               f.write_text(s, encoding="utf-8")
 
-          # Home screen changes.
+          # Patch Home screen Java code.
           main_menu = root / "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
 
           if main_menu.exists():
@@ -77,31 +77,44 @@ jobs:
                   count=1
               )
 
-              # Keep Browse Resources variable, hide its Home button,
-              # and remove only its Home click action.
+              # Browse Resources is already absent from the layout.
+              # Remove its obsolete Java declaration.
               s = re.sub(
-                  r'(?ms)(^[ \t]*Button[ \t]+mBrowserResourcesButton[ \t]*=[ \t]*view\.findViewById\(R\.id\.browser_resources_button\);)',
-                  r'\1\n        if (mBrowserResourcesButton != null) mBrowserResourcesButton.setVisibility(View.GONE);',
-                  s,
-                  count=1
+                  r'(?m)^[ \t]*Button[ \t]+mBrowserResourcesButton[ \t]*=[ \t]*view\.findViewById\(R\.id\.browser_resources_button\);[ \t]*\n?',
+                  '',
+                  s
               )
 
+              # Remove its obsolete click listener.
               s = re.sub(
                   r'(?ms)^[ \t]*if[ \t]*\(mBrowserResourcesButton[ \t]*!=[ \t]*null\)[ \t]*mBrowserResourcesButton\.setOnClickListener\(v[ \t]*->[ \t]*\{.*?^[ \t]*\}\);[ \t]*\n?',
                   '',
-                  s,
-                  count=1
+                  s
               )
+
+              # Remove its obsolete animation argument.
+              s = s.replace(", mBrowserResourcesButton", "")
+              s = s.replace("mBrowserResourcesButton, ", "")
+
+              if "mBrowserResourcesButton" in s:
+                  raise SystemExit("ERROR: Browse Resources Java reference still exists.")
 
               main_menu.write_text(s, encoding="utf-8")
 
-          # Add the Firebase database URL string if missing.
+          # Add Firebase database URL string if missing.
           strings_file = root / "app_pojavlauncher/src/main/res/values/strings.xml"
+
           if strings_file.exists():
               xml = strings_file.read_text(encoding="utf-8")
+
               if not re.search(r'<string\s+name=["\']firebase_database_url["\']', xml):
                   entry = '\n    <string name="firebase_database_url">https://cs-launcher-v3-default-rtdb.asia-southeast1.firebasedatabase.app</string>\n'
-                  xml = re.sub(r'</resources\s*>', entry + '</resources>', xml, count=1)
+                  xml = re.sub(
+                      r'</resources\s*>',
+                      entry + '</resources>',
+                      xml,
+                      count=1
+                  )
                   strings_file.write_text(xml, encoding="utf-8")
 
           # Update launcher name.
@@ -111,7 +124,7 @@ jobs:
               s = s.replace("CS Launcher", "COLD LAUNCHER")
               f.write_text(s, encoding="utf-8")
 
-          # Change application ID only. Keep Java namespace unchanged.
+          # Change application ID only.
           gradle = root / "app_pojavlauncher/build.gradle"
           s = gradle.read_text(encoding="utf-8")
           s = re.sub(
