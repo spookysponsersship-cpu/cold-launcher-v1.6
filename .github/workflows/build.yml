@@ -3,6 +3,9 @@ name: Build COLD LAUNCHER 1.6.0 - Full Rebrand
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -242,6 +245,112 @@ jobs:
 
               p.write_text(content, encoding="utf-8")
               print("Hidden:", p)
+          PY
+
+
+      - name: Redesign Home UI And Reposition Controls
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+          import xml.etree.ElementTree as ET
+
+          ANDROID = "{http://schemas.android.com/apk/res/android}"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+          ET.register_namespace("tools", "http://schemas.android.com/tools")
+
+          BASE = Path("decoded/res")
+
+          def find_id(root, name):
+              wanted = {"@id/" + name, "@+id/" + name}
+              for node in root.iter():
+                  if node.get(ANDROID + "id") in wanted:
+                      return node
+              raise RuntimeError("Required UI view missing: " + name)
+
+          def setv(node, **attrs):
+              for key, value in attrs.items():
+                  node.set(ANDROID + key, str(value))
+
+          def patch_layout(source, destination, landscape):
+              tree = ET.parse(source)
+              root = tree.getroot()
+
+              home = find_id(root, "home_root")
+              banner = find_id(root, "home_banner_frame")
+              actions = find_id(root, "home_action_row")
+              profile = find_id(root, "home_profile_card")
+              edit_card = find_id(root, "home_edit_card")
+              edit_button = find_id(root, "edit_profile_button")
+              play_container = find_id(root, "home_play_container")
+              play_button = find_id(root, "play_button")
+              play_face = find_id(root, "home_play_face")
+              play_edge = find_id(root, "home_play_edge")
+              play_texture = find_id(root, "home_play_texture")
+              play_title = find_id(root, "home_play_title")
+              profile_name = find_id(root, "home_profile_name")
+              profile_detail = find_id(root, "home_profile_detail")
+              cards = find_id(root, "home_cards_row")
+
+              setv(home, background="#100817", padding="8dp",
+                   orientation="horizontal" if landscape else "vertical")
+              setv(banner,
+                   layout_width="0dp" if landscape else "match_parent",
+                   layout_height="match_parent" if landscape else "0dp",
+                   layout_weight="1.15" if landscape else "1.0",
+                   layout_marginEnd="10dp" if landscape else "0dp",
+                   layout_marginBottom="0dp" if landscape else "8dp",
+                   background="#160D20")
+
+              setv(actions,
+                   layout_width="0dp" if landscape else "match_parent",
+                   layout_height="match_parent" if landscape else "0dp",
+                   layout_weight="0.85" if landscape else "1.0",
+                   orientation="vertical",
+                   padding="4dp")
+
+              setv(profile, layout_width="match_parent", layout_height="0dp",
+                   layout_weight="1.0", layout_marginBottom="8dp",
+                   background="#24152F")
+              setv(edit_card, layout_width="match_parent", layout_height="44dp",
+                   layout_weight="0", layout_marginBottom="8dp",
+                   background="#392044")
+              setv(edit_button, background="#3A204B")
+              setv(play_container, layout_width="match_parent",
+                   layout_height="0dp", layout_weight="1.2")
+              setv(play_button, background="#D83F96")
+              setv(play_face, background="#E94FA6")
+              setv(play_edge, background="#FF9BD0")
+              setv(play_texture, alpha="0.12")
+              setv(play_title, textColor="#FFFFFF", textSize="18sp")
+              setv(profile_name, textColor="#FFFFFF")
+              setv(profile_detail, textColor="#DCC6E3")
+              setv(cards, visibility="gone")
+
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              tree.write(destination, encoding="utf-8", xml_declaration=True)
+              check = ET.parse(destination).getroot()
+              for required in ("home_profile_card", "edit_profile_button",
+                               "play_button", "home_play_title"):
+                  find_id(check, required)
+              print(("LANDSCAPE" if landscape else "PORTRAIT") + " UI written:", destination)
+
+          # Keep both existing portrait resource variants.
+          for rel in ("layout/fragment_right_pane_home.xml",
+                      "layout-v22/fragment_right_pane_home.xml"):
+              p = BASE / rel
+              if not p.exists():
+                  raise RuntimeError("Missing base layout: " + str(p))
+              patch_layout(p, p, False)
+
+          # Add landscape-specific variants so wide screens get the requested
+          # left-side artwork and right-side profile / edit / PLAY stack.
+          base = BASE / "layout/fragment_right_pane_home.xml"
+          patch_layout(base, BASE / "layout-land/fragment_right_pane_home.xml", True)
+          patch_layout(base, BASE / "layout-land-v22/fragment_right_pane_home.xml", True)
+
+          print("UI patch complete. Existing view IDs and click targets were retained.")
           PY
 
       - name: Rebuild APK
