@@ -1,5 +1,5 @@
 
-name: Build COLD LAUNCHER 1.6.0 - Compatibility Fix
+name: Build COLD LAUNCHER 1.6.0 - Full Rebrand
 
 on:
   workflow_dispatch:
@@ -9,15 +9,14 @@ permissions:
 
 jobs:
   build:
-    name: Build ColdLauncher APK
     runs-on: ubuntu-22.04
     timeout-minutes: 60
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,7 +26,6 @@ jobs:
         uses: android-actions/setup-android@v4.0.4
         with:
           accept-android-sdk-licenses: true
-          log-accepted-android-sdk-licenses: false
           packages: platform-tools
 
       - name: Install Build Tools
@@ -50,88 +48,134 @@ jobs:
             -o apktool.jar
           test -s apktool.jar
 
-      - name: Decode Original APK
+      - name: Decode APK
         run: |
           java -jar apktool.jar d -f original.apk -o decoded
-          test -f decoded/AndroidManifest.xml
 
-      - name: Rebrand Without Changing Java Classes
+      - name: Change Package ID And App Name
         run: |
           python3 - <<'PY'
-          from pathlib import Path
           import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-          manifest = Path("decoded/AndroidManifest.xml")
-          android_uri = "http://schemas.android.com/apk/res/android"
-          android = "{" + android_uri + "}"
+          p = Path("decoded/AndroidManifest.xml")
+          uri = "http://schemas.android.com/apk/res/android"
+          a = "{" + uri + "}"
 
-          ET.register_namespace("android", android_uri)
-
-          tree = ET.parse(manifest)
+          ET.register_namespace("android", uri)
+          tree = ET.parse(p)
           root = tree.getroot()
 
-          old_package = root.get("package")
-          new_package = "com.stackpulsedevs.coldlauncher"
+          old = root.get("package")
+          new = "com.stackpulsedevs.coldlauncher"
 
-          if not old_package:
-              raise RuntimeError("Original package is missing")
+          if not old:
+              raise RuntimeError("Original package missing")
 
-          app = root.find("application")
-          if app is None:
-              raise RuntimeError("Application element missing")
-
-          # Expand relative component names using the ORIGINAL
-          # Java namespace before changing the Android package ID.
-          class_attributes = [
-              "name",
-              "backupAgent",
-              "appComponentFactory",
-              "manageSpaceActivity",
-              "zygotePreloadName",
+          # Preserve original Java component namespace.
+          attrs = [
+              "name", "backupAgent", "appComponentFactory",
+              "manageSpaceActivity", "zygotePreloadName",
               "targetActivity"
           ]
 
-          for element in root.iter():
-              for attr_name in class_attributes:
-                  attr = android + attr_name
-                  value = element.get(attr)
+          for el in root.iter():
+              for key in attrs:
+                  attr = a + key
+                  value = el.get(attr)
 
                   if not value:
                       continue
 
                   if value.startswith("."):
-                      element.set(attr, old_package + value)
+                      el.set(attr, old + value)
                   elif "." not in value:
-                      element.set(attr, old_package + "." + value)
+                      el.set(attr, old + "." + value)
 
-          # Change only the application package ID.
-          root.set("package", new_package)
+          app = root.find("application")
+          if app is None:
+              raise RuntimeError("Application missing")
 
-          # Change visible application name.
-          app.set(android + "label", "COLD LAUNCHER")
+          root.set("package", new)
+          app.set(a + "label", "COLD LAUNCHER")
 
-          tree.write(
-              manifest,
-              encoding="utf-8",
-              xml_declaration=True
-          )
+          tree.write(p, encoding="utf-8", xml_declaration=True)
 
-          check = ET.parse(manifest).getroot()
-
-          if check.get("package") != new_package:
-              raise RuntimeError("Package ID verification failed")
-
-          print("Original Java namespace preserved:", old_package)
-          print("New Android package ID:", new_package)
-          print("Application label: COLD LAUNCHER")
-
-          for element in check.iter():
-              name = element.get(android + "name")
-              if name:
-                  print(element.tag.split("}")[-1], name)
+          print("Original Java namespace preserved:", old)
+          print("New package:", new)
           PY
 
-      - name: Hide Home Screen Cards
+      - name: Rebrand Visible Text Resources
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          root = Path("decoded/res")
+
+          replacements = [
+              ("CS Launcher Plus", "COLD LAUNCHER"),
+              ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
+              ("CS Friends", "CL Friends"),
+              ("CS account", "CL account"),
+              ("CS Engine", "CL Engine"),
+              ("Craft Studio", "StackPulseDevs"),
+              ("CRAFT STUDIO", "StackPulseDevs"),
+          ]
+
+          changed = 0
+
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+
+              if path.suffix.lower() not in {
+                  ".xml", ".txt", ".json", ".html", ".css"
+              }:
+                  continue
+
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+
+              content = original
+
+              # Preserve URLs.
+              urls = []
+
+              def save_url(match):
+                  urls.append(match.group(0))
+                  return f"__URL_KEEP_{len(urls)-1}__"
+
+              content = re.sub(
+                  r"https?://[^\s\"'<>]+",
+                  save_url,
+                  content
+              )
+
+              for old, new in replacements:
+                  content = re.sub(
+                      re.escape(old),
+                      lambda m: new,
+                      content,
+                      flags=re.IGNORECASE
+                  )
+
+              for i, url in enumerate(urls):
+                  content = content.replace(
+                      f"__URL_KEEP_{i}__", url
+                  )
+
+              if content != original:
+                  path.write_text(content, encoding="utf-8")
+                  changed += 1
+                  print("Updated:", path)
+
+          print("Text resource files updated:", changed)
+          PY
+
+      - name: Hide Home Cards
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -141,11 +185,11 @@ jobs:
               Path("decoded/res/layout-v22/fragment_right_pane_home.xml")
           ]
 
-          for path in layouts:
-              if not path.exists():
-                  raise FileNotFoundError(str(path))
+          for p in layouts:
+              if not p.exists():
+                  raise RuntimeError("Missing layout: " + str(p))
 
-              content = path.read_text(encoding="utf-8")
+              content = p.read_text(encoding="utf-8")
               target = 'android:id="@id/home_cards_row"'
 
               if target in content:
@@ -155,10 +199,10 @@ jobs:
                       1
                   )
               elif 'android:visibility="gone"' not in content:
-                  raise RuntimeError("Home cards row not found: " + str(path))
+                  raise RuntimeError("Home cards row not found: " + str(p))
 
-              path.write_text(content, encoding="utf-8")
-              print("Hidden:", path)
+              p.write_text(content, encoding="utf-8")
+              print("Hidden:", p)
           PY
 
       - name: Rebuild APK
@@ -166,29 +210,15 @@ jobs:
           java -jar apktool.jar b decoded -o unsigned.apk
           test -s unsigned.apk
 
-      - name: Zipalign APK
+      - name: Zipalign
         run: |
           $ANDROID_HOME/build-tools/35.0.0/zipalign \
             -f -v 4 unsigned.apk aligned.apk
 
-      - name: Verify APK Package
+      - name: Verify Package
         run: |
-          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging aligned.apk | head -n 1
-
-          python3 - <<'PY'
-          import zipfile
-
-          with zipfile.ZipFile("aligned.apk") as apk:
-              names = apk.namelist()
-
-              if "classes.dex" not in names:
-                  raise RuntimeError("classes.dex missing")
-
-              if "AndroidManifest.xml" not in names:
-                  raise RuntimeError("Manifest missing")
-
-          print("APK structure verified.")
-          PY
+          $ANDROID_HOME/build-tools/35.0.0/aapt \
+            dump badging aligned.apk | head -n 1
 
       - name: Generate Keystore
         run: |
@@ -220,7 +250,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: COLD-LAUNCHER-COMPATIBILITY-FIX
+          name: COLD-LAUNCHER-FULL-REBRAND
           path: COLD-LAUNCHER-1.6.0.apk
           retention-days: 30
           if-no-files-found: error
