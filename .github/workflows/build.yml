@@ -1,256 +1,296 @@
+
 name: Build COLD LAUNCHER 1.6.0 - Full Rebrand
 
 on:
-&#x20; workflow_dispatch:
+  workflow_dispatch:
 
 permissions:
-&#x20; contents: read
+  contents: read
 
 jobs:
-&#x20; build:
-&#x20;   runs-on: ubuntu-22.04
-&#x20;   timeout-minutes: 60
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
 
-&#x20;   steps:
-&#x20;     \- name: Checkout
-&#x20;       uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-&#x20;     \- name: Setup Java
-&#x20;       uses: actions/setup-java@v4
-&#x20;       with:
-&#x20;         distribution: temurin
-&#x20;         java-version: '17'
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
-&#x20;     \- name: Setup Android SDK
-&#x20;       uses: android-actions/setup-android@v4.0.4
-&#x20;       with:
-&#x20;         accept-android-sdk-licenses: true
-&#x20;         packages: platform-tools
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4.0.4
+        with:
+          accept-android-sdk-licenses: true
+          packages: platform-tools
 
-&#x20;     \- name: Install Build Tools
-&#x20;       run: |
-&#x20;         sdkmanager --install \\
-&#x20;           "platforms;android-35" \\
-&#x20;           "build-tools;35.0.0"
+      - name: Install Build Tools
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-&#x20;     \- name: Download Original APK
-&#x20;       run: |
-&#x20;         curl -fL --retry 3 \\
-&#x20;           "[https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk)" \\
-&#x20;           -o original.apk
-&#x20;         test -s original.apk
+      - name: Download Original APK
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk" \
+            -o original.apk
+          test -s original.apk
 
-&#x20;     \- name: Download APKTool
-&#x20;       run: |
-&#x20;         curl -fL --retry 3 \\
-&#x20;           "[https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar](https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar)" \\
-&#x20;           -o apktool.jar
-&#x20;         test -s apktool.jar
+      - name: Download APKTool
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" \
+            -o apktool.jar
+          test -s apktool.jar
 
-&#x20;     \- name: Decode APK
-&#x20;       run: |
-&#x20;         java -jar apktool.jar d -f original.apk -o decoded
+      - name: Decode APK
+        run: |
+          java -jar apktool.jar d -f original.apk -o decoded
 
-&#x20;     \- name: Change Package ID And App Name
-&#x20;       run: |
-&#x20;         python3 - <<'PY'
-&#x20;         import xml.etree.ElementTree as ET
-&#x20;         from pathlib import Path
+      - name: Change Package ID And App Name
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
 
-&#x20;         p = Path("decoded/AndroidManifest.xml")
-&#x20;         uri = "[http://schemas.android.com/apk/res/android](http://schemas.android.com/apk/res/android)"
-&#x20;         a = "{" + uri + "}"
+          p = Path("decoded/AndroidManifest.xml")
+          uri = "http://schemas.android.com/apk/res/android"
+          a = "{" + uri + "}"
 
-&#x20;         ET.register_namespace("android", uri)
-&#x20;         tree = ET.parse(p)
-&#x20;         root = tree.getroot()
+          ET.register_namespace("android", uri)
+          tree = ET.parse(p)
+          root = tree.getroot()
 
-&#x20;         old = root.get("package")
-&#x20;         new = "com.stackpulsedevs.coldlauncher"
+          old = root.get("package")
+          new = "com.stackpulsedevs.coldlauncher"
 
-&#x20;         if not old:
-&#x20;             raise RuntimeError("Original package missing")
+          if not old:
+              raise RuntimeError("Original package missing")
 
-&#x20;         \# Preserve original Java component namespace.
-&#x20;         attrs = [
-&#x20;             "name", "backupAgent", "appComponentFactory",
-&#x20;             "manageSpaceActivity", "zygotePreloadName",
-&#x20;             "targetActivity"
-&#x20;         ]
+          attrs = [
+              "name", "backupAgent", "appComponentFactory",
+              "manageSpaceActivity", "zygotePreloadName",
+              "targetActivity"
+          ]
 
-&#x20;         for el in root.iter():
-&#x20;             for key in attrs:
-&#x20;                 attr = a + key
-&#x20;                 value = el.get(attr)
+          for el in root.iter():
+              for key in attrs:
+                  attr = a + key
+                  value = el.get(attr)
 
-&#x20;                 if not value:
-&#x20;                     continue
+                  if not value:
+                      continue
 
-&#x20;                 if value.startswith("."):
-&#x20;                     el.set(attr, old + value)
-&#x20;                 elif "." not in value:
-&#x20;                     el.set(attr, old + "." + value)
+                  if value.startswith("."):
+                      el.set(attr, old + value)
+                  elif "." not in value:
+                      el.set(attr, old + "." + value)
 
-&#x20;         app = root.find("application")
-&#x20;         if app is None:
-&#x20;             raise RuntimeError("Application missing")
+          app = root.find("application")
+          if app is None:
+              raise RuntimeError("Application missing")
 
-&#x20;         root.set("package", new)
-&#x20;         app.set(a + "label", "COLD LAUNCHER")
+          root.set("package", new)
+          app.set(a + "label", "COLD LAUNCHER")
 
-&#x20;         tree.write(p, encoding="utf-8", xml_declaration=True)
+          tree.write(p, encoding="utf-8", xml_declaration=True)
 
-&#x20;         print("Original Java namespace preserved:", old)
-&#x20;         print("New package:", new)
-&#x20;         PY
+          print("Original Java namespace preserved:", old)
+          print("New package:", new)
+          PY
 
-&#x20;     \- name: Rebrand Visible Text Resources
-&#x20;       run: |
-&#x20;         python3 - <<'PY'
-&#x20;         from pathlib import Path
-&#x20;         import re
+      - name: Rebrand Visible Text Resources
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-&#x20;         root = Path("decoded/res")
+          root = Path("decoded/res")
 
-&#x20;         replacements = [
-&#x20;             ("CS Launcher Plus", "COLD LAUNCHER"),
-&#x20;             ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
-&#x20;             ("CS Friends", "CL Friends"),
-&#x20;             ("CS account", "CL account"),
-&#x20;             ("CS Engine", "CL Engine"),
-&#x20;             ("Craft Studio", "StackPulseDevs"),
-&#x20;             ("CRAFT STUDIO", "StackPulseDevs"),
-&#x20;         ]
+          replacements = [
+              ("CS Launcher Plus", "COLD LAUNCHER"),
+              ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
+              ("CS Friends", "CL Friends"),
+              ("CS account", "CL account"),
+              ("CS Engine", "CL Engine"),
+              ("Craft Studio", "StackPulseDevs"),
+              ("CRAFT STUDIO", "StackPulseDevs"),
+          ]
 
-&#x20;         changed = 0
+          changed = 0
 
-&#x20;         for path in root.rglob("\*"):
-&#x20;             if not path.is_file():
-&#x20;                 continue
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
 
-&#x20;             if path.suffix.lower() not in {
-&#x20;                 ".xml", ".txt", ".json", ".html", ".css"
-&#x20;             }:
-&#x20;                 continue
+              if path.suffix.lower() not in {
+                  ".xml", ".txt", ".json", ".html", ".css"
+              }:
+                  continue
 
-&#x20;             try:
-&#x20;                 original = path.read_text(encoding="utf-8")
-&#x20;             except (UnicodeDecodeError, OSError):
-&#x20;                 continue
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
 
-&#x20;             content = original
+              content = original
+              urls = []
 
-&#x20;             \# Preserve URLs.
-&#x20;             urls = []
+              def save_url(match):
+                  urls.append(match.group(0))
+                  return f"__URL_KEEP_{len(urls)-1}__"
 
-&#x20;             def save_url(match):
-&#x20;                 urls.append(match.group(0))
-&#x20;                 return f"\_\_URL_KEEP\_{len(urls)-1}\_\_"
+              content = re.sub(
+                  r"https?://[^\s\"'<>]+",
+                  save_url,
+                  content
+              )
 
-&#x20;             content = re.sub(
-&#x20;                 r"https?://[^\s\\"'<>]+",
-&#x20;                 save_url,
-&#x20;                 content
-&#x20;             )
+              for old, new in replacements:
+                  content = re.sub(
+                      re.escape(old),
+                      lambda m: new,
+                      content,
+                      flags=re.IGNORECASE
+                  )
 
-&#x20;             for old, new in replacements:
-&#x20;                 content = re.sub(
-&#x20;                     re.escape(old),
-&#x20;                     lambda m: new,
-&#x20;                     content,
-&#x20;                     flags=re.IGNORECASE
-&#x20;                 )
+              for i, url in enumerate(urls):
+                  content = content.replace(
+                      f"__URL_KEEP_{i}__", url
+                  )
 
-&#x20;             for i, url in enumerate(urls):
-&#x20;                 content = content.replace(
-&#x20;                     f"\_\_URL_KEEP\_{i}\_\_", url
-&#x20;                 )
+              if content != original:
+                  path.write_text(content, encoding="utf-8")
+                  changed += 1
+                  print("Updated:", path)
 
-&#x20;             if content != original:
-&#x20;                 path.write_text(content, encoding="utf-8")
-&#x20;                 changed += 1
-&#x20;                 print("Updated:", path)
+          print("Text resource files updated:", changed)
+          PY
 
-&#x20;         print("Text resource files updated:", changed)
-&#x20;         PY
+      - name: Update Discord Invite
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-&#x20;     \- name: Hide Home Cards
-&#x20;       run: |
-&#x20;         python3 - <<'PY'
-&#x20;         from pathlib import Path
+          root = Path("decoded")
+          new_url = "https://discord.gg/jsnJC6nNPH"
+          total = 0
 
-&#x20;         layouts = [
-&#x20;             Path("decoded/res/layout/fragment_right_pane_home.xml"),
-&#x20;             Path("decoded/res/layout-v22/fragment_right_pane_home.xml")
-&#x20;         ]
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
 
-&#x20;         for p in layouts:
-&#x20;             if not p.exists():
-&#x20;                 raise RuntimeError("Missing layout: " + str(p))
+              if path.suffix.lower() not in {
+                  ".xml", ".smali", ".txt", ".json",
+                  ".html", ".css", ".java"
+              }:
+                  continue
 
-&#x20;             content = p.read_text(encoding="utf-8")
-&#x20;             target = 'android:id="@id/home_cards_row"'
+              try:
+                  content = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
 
-&#x20;             if target in content:
-&#x20;                 content = content.replace(
-&#x20;                     target,
-&#x20;                     target + ' android:visibility="gone"',
-&#x20;                     1
-&#x20;                 )
-&#x20;             elif 'android:visibility="gone"' not in content:
-&#x20;                 raise RuntimeError("Home cards row not found: " + str(p))
+              updated, count = re.subn(
+                  r"https?://(?:www\.)?discord\.gg/[A-Za-z0-9]+",
+                  new_url,
+                  content
+              )
 
-&#x20;             p.write_text(content, encoding="utf-8")
-&#x20;             print("Hidden:", p)
-&#x20;         PY
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  total += count
+                  print(f"Updated {count} invite(s): {path}")
 
-&#x20;     \- name: Rebuild APK
-&#x20;       run: |
-&#x20;         java -jar apktool.jar b decoded -o unsigned.apk
-&#x20;         test -s unsigned.apk
+          print(f"Total Discord invite replacements: {total}")
 
-&#x20;     \- name: Zipalign
-&#x20;       run: |
-&#x20;         $ANDROID_HOME/build-tools/35.0.0/zipalign \\
-&#x20;           -f -v 4 unsigned.apk aligned.apk
+          if total == 0:
+              print("WARNING: No Discord invite URL was found.")
+          PY
 
-&#x20;     \- name: Verify Package
-&#x20;       run: |
-&#x20;         $ANDROID_HOME/build-tools/35.0.0/aapt \\
-&#x20;           dump badging aligned.apk | head -n 1
+      - name: Hide Home Cards
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
-&#x20;     \- name: Generate Keystore
-&#x20;       run: |
-&#x20;         keytool -genkeypair -v \\
-&#x20;           -keystore cold-launcher.keystore \\
-&#x20;           -alias coldlauncher \\
-&#x20;           -keyalg RSA \\
-&#x20;           -keysize 2048 \\
-&#x20;           -validity 10000 \\
-&#x20;           -storepass coldlauncher123 \\
-&#x20;           -keypass coldlauncher123 \\
-&#x20;           -dname "CN=StackPulseDevs, OU=ColdLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
+          layouts = [
+              Path("decoded/res/layout/fragment_right_pane_home.xml"),
+              Path("decoded/res/layout-v22/fragment_right_pane_home.xml")
+          ]
 
-&#x20;     \- name: Sign APK
-&#x20;       run: |
-&#x20;         $ANDROID_HOME/build-tools/35.0.0/apksigner sign \\
-&#x20;           \--ks cold-launcher.keystore \\
-&#x20;           \--ks-key-alias coldlauncher \\
-&#x20;           \--ks-pass pass:coldlauncher123 \\
-&#x20;           \--key-pass pass:coldlauncher123 \\
-&#x20;           \--out COLD-LAUNCHER-1.6.0.apk \\
-&#x20;           aligned.apk
+          for p in layouts:
+              if not p.exists():
+                  raise RuntimeError("Missing layout: " + str(p))
 
-&#x20;     \- name: Verify Signature
-&#x20;       run: |
-&#x20;         $ANDROID_HOME/build-tools/35.0.0/apksigner verify \\
-&#x20;           \--verbose COLD-
-LAUNCHER-1.6.0.apk
+              content = p.read_text(encoding="utf-8")
+              target = 'android:id="@id/home_cards_row"'
 
-&#x20;     \- name: Upload APK
-&#x20;       uses: actions/upload-artifact@v4
-&#x20;       with:
-&#x20;         name: COLD-LAUNCHER-FULL-REBRAND
-&#x20;         path: COLD-LAUNCHER-1.6.0.apk
-&#x20;         retention-days: 30
-&#x20;         if-no-files-found: error
+              if target in content:
+                  content = content.replace(
+                      target,
+                      target + ' android:visibility="gone"',
+                      1
+                  )
+              elif 'android:visibility="gone"' not in content:
+                  raise RuntimeError("Home cards row not found: " + str(p))
+
+              p.write_text(content, encoding="utf-8")
+              print("Hidden:", p)
+          PY
+
+      - name: Rebuild APK
+        run: |
+          java -jar apktool.jar b decoded -o unsigned.apk
+          test -s unsigned.apk
+
+      - name: Zipalign
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/zipalign \
+            -f -v 4 unsigned.apk aligned.apk
+
+      - name: Verify Package
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/aapt \
+            dump badging aligned.apk | head -n 1
+
+      - name: Generate Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore cold-launcher.keystore \
+            -alias coldlauncher \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass coldlauncher123 \
+            -keypass coldlauncher123 \
+            -dname "CN=StackPulseDevs, OU=ColdLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
+
+      - name: Sign APK
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
+            --ks cold-launcher.keystore \
+            --ks-key-alias coldlauncher \
+            --ks-pass pass:coldlauncher123 \
+            --key-pass pass:coldlauncher123 \
+            --out COLD-LAUNCHER-1.6.0.apk \
+            aligned.apk
+
+      - name: Verify Signature
+        run: |
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify \
+            --verbose COLD-LAUNCHER-1.6.0.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLD-LAUNCHER-FULL-REBRAND
+          path: COLD-LAUNCHER-1.6.0.apk
+          retention-days: 14
+          if-no-files-found: error
+          
