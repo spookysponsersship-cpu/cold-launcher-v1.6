@@ -42,7 +42,7 @@ jobs:
       - name: Build full release APK
         run: |
           chmod +x ./gradlew
-          ./gradlew :app_pojavlauncher:assembleRelease -PkeepX86=true --no-daemon --stacktrace
+          ./gradlew :app_pojavlauncher:assembleRelease -PkeepX86=true -x processReleaseGoogleServices --no-daemon --stacktrace
 
       - name: Locate and verify APK
         run: |
