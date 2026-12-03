@@ -1,305 +1,256 @@
-
-name: Build COLD LAUNCHER 1.6.0 APK
+name: Build COLD LAUNCHER 1.6.0 - Full Rebrand
 
 on:
-  workflow_dispatch:
+&#x20; workflow_dispatch:
 
 permissions:
-  contents: read
+&#x20; contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 120
-
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
-    steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
-
-      - name: Setup Android SDK
-        shell: bash
-        run: |
-          set -e
-
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
-            -type f -name sdkmanager | sort -V | tail -n 1)
-
-          if [ -z "$SDKMANAGER" ]; then
-            echo "Android SDK manager not found."
-            exit 1
-          fi
-
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-
-          yes | "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" \
-            --licenses >/dev/null || true
-
-          "$SDKMANAGER" \
-            --sdk_root="$ANDROID_HOME" \
-            --install \
-            "platform-tools" \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
-            "ndk;27.3.13750724"
-
-      - name: Configure COLD LAUNCHER
-        shell: bash
-        run: |
-          set -e
-
-          python3 <<'PY'
-          from pathlib import Path
-          import re
-
-          app = Path("app_pojavlauncher")
-          java = app / "src/main/java/net/kdt/pojavlaunch"
-          layout = app / "src/main/res/layout/fragment_launcher_home.xml"
-          home_java = java / "fragments/LauncherHomeFragment.java"
-          menu_java = java / "fragments/MainMenuFragment.java"
-          links = java / "CsLinks.java"
-          gradle = app / "build.gradle"
-          values = app / "src/main/res/values/strings.xml"
-
-          required = [layout, home_java, menu_java, links, gradle, values]
-          for f in required:
-              if not f.exists():
-                  raise SystemExit(f"Missing required file: {f}")
-
-          # Remove only the YouTube button from the Home brand cluster.
-          xml = layout.read_text(encoding="utf-8")
-
-          xml, count = re.subn(
-              r'\s*<LinearLayout\s+android:id="@\+id/lh_btn_youtube"[\s\S]*?</LinearLayout>\s*',
-              '\n',
-              xml,
-              count=1
-          )
-
-          if count != 1:
-              raise SystemExit("YouTube Home button was not found exactly once.")
-
-          layout.write_text(xml, encoding="utf-8")
-
-          # Remove YouTube Java references and click listener.
-          s = home_java.read_text(encoding="utf-8")
-
-          s, count = re.subn(
-              r'(?m)^[ \t]*View yt = view\.findViewById\(R\.id\.lh_btn_youtube\);\n',
-              '',
-              s,
-              count=1
-          )
-
-          if count != 1:
-              raise SystemExit("YouTube view reference not found.")
-
-          s, count = re.subn(
-              r'(?ms)^[ \t]*if \(yt != null\) yt\.setOnClickListener\(v -> \{\n.*?^[ \t]*\}\);\n',
-              '',
-              s,
-              count=1
-          )
-
-          if count != 1:
-              raise SystemExit("YouTube click listener not found.")
-
-          s = re.sub(
-              r'(?m)^[ \t]*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n',
-              '',
-              s
-          )
-
-          if "lh_btn_youtube" in s or "Anime.in(yt" in s:
-              raise SystemExit("YouTube Java references remain.")
-
-          home_java.write_text(s, encoding="utf-8")
-
-          # The Browse Resources view is absent from the current layout.
-          # Keep the Java variable null so any existing animation references compile.
-          m = menu_java.read_text(encoding="utf-8")
-
-          m, count = re.subn(
-              r'Button\s+mBrowserResourcesButton\s*=\s*view\.findViewById\(R\.id\.browser_resources_button\);',
-              'Button mBrowserResourcesButton = null;',
-              m,
-              count=1
-          )
-
-          if count != 1:
-              raise SystemExit("Could not safely neutralize missing Browse Resources view reference.")
-
-          menu_java.write_text(m, encoding="utf-8")
-
-          # Update Discord invite URLs throughout Java and XML resources.
-          changed = 0
-
-          for folder in (app / "src/main/java", app / "src/main/res"):
-              for f in folder.rglob("*"):
-                  if not f.is_file() or f.suffix not in (".java", ".xml", ".kt"):
-                      continue
-
-                  try:
-                      content = f.read_text(encoding="utf-8")
-                  except UnicodeDecodeError:
-                      continue
-
-                  updated, n = re.subn(
-                      r'https://discord\.gg/[A-Za-z0-9]+',
-                      'https://discord.gg/jsnJC6nNPH',
-                      content
-                  )
-
-                  if n:
-                      f.write_text(updated, encoding="utf-8")
-                      changed += n
-
-          if changed == 0:
-              raise SystemExit("Discord invite URL was not found.")
-
-          # Change app display names in Gradle.
-          g = gradle.read_text(encoding="utf-8")
-
-          for name in ("app_name", "app_short_name"):
-              g, n = re.subn(
-                  r'(resValue\s+"string"\s*,\s*"' + name + r'"\s*,\s*)"[^"]*"',
-                  r'\1"COLD LAUNCHER"',
-                  g
-              )
-
-              if n < 1:
-                  raise SystemExit(f"Could not update {name}.")
-
-          # Preserve the original package ID.
-          if 'applicationId "com.cslaucher.plus"' not in g:
-              raise SystemExit("Original application ID changed unexpectedly.")
-
-          # Do not create fake Firebase credentials or fake google-services.json.
-          # Disable Google Services plugin only when no real config exists.
-          if not (app / "google-services.json").exists():
-              g = re.sub(
-                  r'(?m)^[ \t]*id\s+[\'"]com\.google\.gms\.google-services[\'"]\s*\n',
-                  '',
-                  g
-              )
-
-          gradle.write_text(g, encoding="utf-8")
-
-          # Add the official database URL already used as the Java fallback.
-          # This is not a fabricated Firebase project or credential.
-          v = values.read_text(encoding="utf-8")
-
-          if 'name="firebase_database_url"' not in v:
-              v = v.replace(
-                  '</resources>',
-                  '    <string name="firebase_database_url" translatable="false">https://cs-launcher-v3-default-rtdb.asia-southeast1.firebasedatabase.app</string>\n</resources>'
-              )
-
-          # Update app label.
-          v = re.sub(
-              r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
-              r'\1COLD LAUNCHER\2',
-              v,
-              count=1
-          )
-
-          values.write_text(v, encoding="utf-8")
-
-          print("COLD LAUNCHER configuration completed.")
-          print("YouTube Home button removed.")
-          print("Browse Resources missing-view reference neutralized.")
-          print("Discord invite updated.")
-          print("Firebase resource compile error fixed.")
-          print("Original package ID preserved.")
-          PY
-
-      - name: Verify source changes
-        shell: bash
-        run: |
-          set -e
-
-          grep -q 'lh_btn_discord' \
-            app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml
-
-          if grep -q 'lh_btn_youtube' \
-            app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml; then
-            echo "YouTube button still exists."
-            exit 1
-          fi
-
-          grep -q 'firebase_database_url' \
-            app_pojavlauncher/src/main/res/values/strings.xml
-
-          grep -R -q 'jsnJC6nNPH' \
-            app_pojavlauncher/src/main/java \
-            app_pojavlauncher/src/main/res
-
-          grep -q 'applicationId "com.cslaucher.plus"' \
-            app_pojavlauncher/build.gradle
-
-          echo "Source checks passed."
-
-      - name: Make Gradle executable
-        run: chmod +x ./gradlew
-
-      - name: Build Release APK
-        shell: bash
-        run: |
-          set -e
-
-          ./gradlew :app_pojavlauncher:assembleRelease \
-            -PkeepX86=true \
-            --no-daemon \
-            --stacktrace
-
-      - name: Verify APK
-        shell: bash
-        run: |
-          set -e
-
-          mkdir -p output
-
-          APK=$(find app_pojavlauncher/build/outputs/apk/release \
-            -type f -name "*.apk" | head -n 1)
-
-          if [ -z "$APK" ]; then
-            echo "Release APK not found."
-            exit 1
-          fi
-
-          test -s "$APK"
-
-          cp "$APK" output/COLD-LAUNCHER-1.6.0.apk
-
-          echo "Final APK size:"
-          du -h output/COLD-LAUNCHER-1.6.0.apk
-
-          echo "Architecture entries:"
-          unzip -l output/COLD-LAUNCHER-1.6.0.apk \
-            | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' \
-            | head -n 30 || true
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: COLD-LAUNCHER-1.6.0
-          path: output/COLD-LAUNCHER-1.6.0.apk
-          retention-days: 14
-          if-no-files-found: error
-          
+&#x20; build:
+&#x20;   runs-on: ubuntu-22.04
+&#x20;   timeout-minutes: 60
+
+&#x20;   steps:
+&#x20;     \- name: Checkout
+&#x20;       uses: actions/checkout@v4
+
+&#x20;     \- name: Setup Java
+&#x20;       uses: actions/setup-java@v4
+&#x20;       with:
+&#x20;         distribution: temurin
+&#x20;         java-version: '17'
+
+&#x20;     \- name: Setup Android SDK
+&#x20;       uses: android-actions/setup-android@v4.0.4
+&#x20;       with:
+&#x20;         accept-android-sdk-licenses: true
+&#x20;         packages: platform-tools
+
+&#x20;     \- name: Install Build Tools
+&#x20;       run: |
+&#x20;         sdkmanager --install \\
+&#x20;           "platforms;android-35" \\
+&#x20;           "build-tools;35.0.0"
+
+&#x20;     \- name: Download Original APK
+&#x20;       run: |
+&#x20;         curl -fL --retry 3 \\
+&#x20;           "[https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk)" \\
+&#x20;           -o original.apk
+&#x20;         test -s original.apk
+
+&#x20;     \- name: Download APKTool
+&#x20;       run: |
+&#x20;         curl -fL --retry 3 \\
+&#x20;           "[https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar](https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar)" \\
+&#x20;           -o apktool.jar
+&#x20;         test -s apktool.jar
+
+&#x20;     \- name: Decode APK
+&#x20;       run: |
+&#x20;         java -jar apktool.jar d -f original.apk -o decoded
+
+&#x20;     \- name: Change Package ID And App Name
+&#x20;       run: |
+&#x20;         python3 - <<'PY'
+&#x20;         import xml.etree.ElementTree as ET
+&#x20;         from pathlib import Path
+
+&#x20;         p = Path("decoded/AndroidManifest.xml")
+&#x20;         uri = "[http://schemas.android.com/apk/res/android](http://schemas.android.com/apk/res/android)"
+&#x20;         a = "{" + uri + "}"
+
+&#x20;         ET.register_namespace("android", uri)
+&#x20;         tree = ET.parse(p)
+&#x20;         root = tree.getroot()
+
+&#x20;         old = root.get("package")
+&#x20;         new = "com.stackpulsedevs.coldlauncher"
+
+&#x20;         if not old:
+&#x20;             raise RuntimeError("Original package missing")
+
+&#x20;         \# Preserve original Java component namespace.
+&#x20;         attrs = [
+&#x20;             "name", "backupAgent", "appComponentFactory",
+&#x20;             "manageSpaceActivity", "zygotePreloadName",
+&#x20;             "targetActivity"
+&#x20;         ]
+
+&#x20;         for el in root.iter():
+&#x20;             for key in attrs:
+&#x20;                 attr = a + key
+&#x20;                 value = el.get(attr)
+
+&#x20;                 if not value:
+&#x20;                     continue
+
+&#x20;                 if value.startswith("."):
+&#x20;                     el.set(attr, old + value)
+&#x20;                 elif "." not in value:
+&#x20;                     el.set(attr, old + "." + value)
+
+&#x20;         app = root.find("application")
+&#x20;         if app is None:
+&#x20;             raise RuntimeError("Application missing")
+
+&#x20;         root.set("package", new)
+&#x20;         app.set(a + "label", "COLD LAUNCHER")
+
+&#x20;         tree.write(p, encoding="utf-8", xml_declaration=True)
+
+&#x20;         print("Original Java namespace preserved:", old)
+&#x20;         print("New package:", new)
+&#x20;         PY
+
+&#x20;     \- name: Rebrand Visible Text Resources
+&#x20;       run: |
+&#x20;         python3 - <<'PY'
+&#x20;         from pathlib import Path
+&#x20;         import re
+
+&#x20;         root = Path("decoded/res")
+
+&#x20;         replacements = [
+&#x20;             ("CS Launcher Plus", "COLD LAUNCHER"),
+&#x20;             ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
+&#x20;             ("CS Friends", "CL Friends"),
+&#x20;             ("CS account", "CL account"),
+&#x20;             ("CS Engine", "CL Engine"),
+&#x20;             ("Craft Studio", "StackPulseDevs"),
+&#x20;             ("CRAFT STUDIO", "StackPulseDevs"),
+&#x20;         ]
+
+&#x20;         changed = 0
+
+&#x20;         for path in root.rglob("\*"):
+&#x20;             if not path.is_file():
+&#x20;                 continue
+
+&#x20;             if path.suffix.lower() not in {
+&#x20;                 ".xml", ".txt", ".json", ".html", ".css"
+&#x20;             }:
+&#x20;                 continue
+
+&#x20;             try:
+&#x20;                 original = path.read_text(encoding="utf-8")
+&#x20;             except (UnicodeDecodeError, OSError):
+&#x20;                 continue
+
+&#x20;             content = original
+
+&#x20;             \# Preserve URLs.
+&#x20;             urls = []
+
+&#x20;             def save_url(match):
+&#x20;                 urls.append(match.group(0))
+&#x20;                 return f"\_\_URL_KEEP\_{len(urls)-1}\_\_"
+
+&#x20;             content = re.sub(
+&#x20;                 r"https?://[^\s\\"'<>]+",
+&#x20;                 save_url,
+&#x20;                 content
+&#x20;             )
+
+&#x20;             for old, new in replacements:
+&#x20;                 content = re.sub(
+&#x20;                     re.escape(old),
+&#x20;                     lambda m: new,
+&#x20;                     content,
+&#x20;                     flags=re.IGNORECASE
+&#x20;                 )
+
+&#x20;             for i, url in enumerate(urls):
+&#x20;                 content = content.replace(
+&#x20;                     f"\_\_URL_KEEP\_{i}\_\_", url
+&#x20;                 )
+
+&#x20;             if content != original:
+&#x20;                 path.write_text(content, encoding="utf-8")
+&#x20;                 changed += 1
+&#x20;                 print("Updated:", path)
+
+&#x20;         print("Text resource files updated:", changed)
+&#x20;         PY
+
+&#x20;     \- name: Hide Home Cards
+&#x20;       run: |
+&#x20;         python3 - <<'PY'
+&#x20;         from pathlib import Path
+
+&#x20;         layouts = [
+&#x20;             Path("decoded/res/layout/fragment_right_pane_home.xml"),
+&#x20;             Path("decoded/res/layout-v22/fragment_right_pane_home.xml")
+&#x20;         ]
+
+&#x20;         for p in layouts:
+&#x20;             if not p.exists():
+&#x20;                 raise RuntimeError("Missing layout: " + str(p))
+
+&#x20;             content = p.read_text(encoding="utf-8")
+&#x20;             target = 'android:id="@id/home_cards_row"'
+
+&#x20;             if target in content:
+&#x20;                 content = content.replace(
+&#x20;                     target,
+&#x20;                     target + ' android:visibility="gone"',
+&#x20;                     1
+&#x20;                 )
+&#x20;             elif 'android:visibility="gone"' not in content:
+&#x20;                 raise RuntimeError("Home cards row not found: " + str(p))
+
+&#x20;             p.write_text(content, encoding="utf-8")
+&#x20;             print("Hidden:", p)
+&#x20;         PY
+
+&#x20;     \- name: Rebuild APK
+&#x20;       run: |
+&#x20;         java -jar apktool.jar b decoded -o unsigned.apk
+&#x20;         test -s unsigned.apk
+
+&#x20;     \- name: Zipalign
+&#x20;       run: |
+&#x20;         $ANDROID_HOME/build-tools/35.0.0/zipalign \\
+&#x20;           -f -v 4 unsigned.apk aligned.apk
+
+&#x20;     \- name: Verify Package
+&#x20;       run: |
+&#x20;         $ANDROID_HOME/build-tools/35.0.0/aapt \\
+&#x20;           dump badging aligned.apk | head -n 1
+
+&#x20;     \- name: Generate Keystore
+&#x20;       run: |
+&#x20;         keytool -genkeypair -v \\
+&#x20;           -keystore cold-launcher.keystore \\
+&#x20;           -alias coldlauncher \\
+&#x20;           -keyalg RSA \\
+&#x20;           -keysize 2048 \\
+&#x20;           -validity 10000 \\
+&#x20;           -storepass coldlauncher123 \\
+&#x20;           -keypass coldlauncher123 \\
+&#x20;           -dname "CN=StackPulseDevs, OU=ColdLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
+
+&#x20;     \- name: Sign APK
+&#x20;       run: |
+&#x20;         $ANDROID_HOME/build-tools/35.0.0/apksigner sign \\
+&#x20;           \--ks cold-launcher.keystore \\
+&#x20;           \--ks-key-alias coldlauncher \\
+&#x20;           \--ks-pass pass:coldlauncher123 \\
+&#x20;           \--key-pass pass:coldlauncher123 \\
+&#x20;           \--out COLD-LAUNCHER-1.6.0.apk \\
+&#x20;           aligned.apk
+
+&#x20;     \- name: Verify Signature
+&#x20;       run: |
+&#x20;         $ANDROID_HOME/build-tools/35.0.0/apksigner verify \\
+&#x20;           \--verbose COLD-
+LAUNCHER-1.6.0.apk
+
+&#x20;     \- name: Upload APK
+&#x20;       uses: actions/upload-artifact@v4
+&#x20;       with:
+&#x20;         name: COLD-LAUNCHER-FULL-REBRAND
+&#x20;         path: COLD-LAUNCHER-1.6.0.apk
+&#x20;         retention-days: 30
+&#x20;         if-no-files-found: error
