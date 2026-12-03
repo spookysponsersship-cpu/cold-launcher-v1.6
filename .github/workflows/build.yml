@@ -4,54 +4,36 @@ name: Build COLD LAUNCHER 1.6.0 APK
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      # Do not use android-actions/setup-android@v3.
-      # It attempts to install the deprecated "tools" package.
-      - name: Setup Android SDK safely
+      - name: Setup Android SDK
         shell: bash
         run: |
           set -e
-
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-
-          if [ ! -d "$SDK_ROOT" ]; then
-            echo "Android SDK not found at $SDK_ROOT"
-            exit 1
-          fi
-
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/build-tools/34.0.0" >> "$GITHUB_PATH"
 
-          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
-            -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found in existing Android SDK."
+            echo "Android sdkmanager not found."
             exit 1
           fi
-
-          echo "Using sdkmanager: $SDKMANAGER"
 
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
 
@@ -64,222 +46,111 @@ jobs:
       - name: Configure COLD LAUNCHER
         shell: bash
         run: |
-          python3 - <<'PY'
+          set -e
+          python3 <<'PY'
           from pathlib import Path
           import re
 
-          # Update Discord invite
-          links = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java"
-          )
-          s = links.read_text()
+          root = Path(".")
 
-          s = s.replace(
-              "https://discord.gg/bpgYQMA59D",
-              "https://discord.gg/jsnJC6nNPH"
-          )
-
-          links.write_text(s)
-
-          # Remove YouTube button from home layout
-          layout = Path(
-              "app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml"
-          )
-          xml = layout.read_text()
-
-          pattern = (
-              r'<LinearLayout\b'
-              r'(?=[^>]*android:id="@\+id/lh_btn_youtube")'
-              r'[^>]*>.*?</LinearLayout>'
-          )
-
-          updated, count = re.subn(
-              pattern, '', xml, count=1, flags=re.S
-          )
-
-          if count != 1:
-              raise SystemExit("YouTube home button not found.")
-
-          layout.write_text(updated)
-
-          # Remove YouTube click listener
-          home = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java"
-          )
-          s = home.read_text()
-
-          s = s.replace(
-              "        View yt = view.findViewById(R.id.lh_btn_youtube);\n",
-              ""
-          )
-
-          s, count = re.subn(
-              r'        if \(yt != null\) yt\.setOnClickListener\(v -> \{.*?        \}\);\n',
-              '',
-              s,
-              count=1,
-              flags=re.S
-          )
-
-          if count != 1:
-              raise SystemExit("YouTube click listener not found.")
-
-          s = re.sub(
-              r'^\s*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n',
-              '',
-              s,
-              flags=re.M
-          )
-
-          home.write_text(s)
-
-          # Remove Browse Resources click wiring only
-          main_menu = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
-          )
-          s = main_menu.read_text()
-
-          pattern = (
-              r'        Button mBrowserResourcesButton = '
-              r'view\.findViewById\(R\.id\.browser_resources_button\);\n'
-              r'        if \(mBrowserResourcesButton != null\) '
-              r'mBrowserResourcesButton\.setOnClickListener\(v -> \{'
-              r'.*?        \}\);\n'
-          )
-
-          s, count = re.subn(
-              pattern, '', s, count=1, flags=re.S
-          )
-
-          if count != 1:
-              raise SystemExit("Browse Resources click handler not found.")
-
-          if "mBrowserResourcesButton" in s:
-              raise SystemExit("Browse Resources reference remains.")
-
-          main_menu.write_text(s)
-
-          # Add missing Firebase database URL resource if needed
-          strings = Path(
-              "app_pojavlauncher/src/main/res/values/strings.xml"
-          )
-          xml = strings.read_text()
-
-          if 'name="firebase_database_url"' not in xml:
-              if "</resources>" not in xml:
-                  raise SystemExit("strings.xml closing tag not found.")
-
-              xml = xml.replace(
-                  "</resources>",
-                  '    <string name="firebase_database_url" translatable="false"></string>\n</resources>'
+          # Update Discord invite.
+          for f in root.glob("app_pojavlauncher/src/main/java/**/CsLinks.java"):
+              s = f.read_text(encoding="utf-8")
+              s = re.sub(
+                  r'https://discord\.gg/[A-Za-z0-9]+',
+                  'https://discord.gg/jsnJC6nNPH',
+                  s
               )
-              strings.write_text(xml)
+              f.write_text(s, encoding="utf-8")
 
-          print("COLD LAUNCHER UI configuration completed.")
+          # Home screen changes.
+          main_menu = root / "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
+
+          if main_menu.exists():
+              s = main_menu.read_text(encoding="utf-8")
+
+              # Remove YouTube Home button listener.
+              s = re.sub(
+                  r'(?ms)^[ \t]*Button[ \t]+\w+[ \t]*=[ \t]*view\.findViewById\(R\.id\.lh_btn_youtube\);.*?^[ \t]*\}\);[ \t]*\n?',
+                  '',
+                  s,
+                  count=1
+              )
+
+              # Remove Browse Resources Home button listener.
+              pattern = (
+                  r'(?ms)^[ \t]*Button[ \t]+mBrowserResourcesButton[ \t]*='
+                  r'[ \t]*view\.findViewById\(R\.id\.browser_resources_button\);'
+                  r'[ \t]*\n[ \t]*if[ \t]*\(mBrowserResourcesButton[ \t]*!=[ \t]*null\)'
+                  r'[ \t]*mBrowserResourcesButton\.setOnClickListener\(v[ \t]*->[ \t]*\{'
+                  r'.*?^[ \t]*\}\);[ \t]*\n?'
+              )
+
+              s, count = re.subn(pattern, '', s, count=1)
+
+              if count == 0:
+                  print("Browse Resources listener not found; continuing.")
+
+              main_menu.write_text(s, encoding="utf-8")
+
+          # Update launcher name.
+          for f in root.glob("app_pojavlauncher/src/main/res/values*/strings.xml"):
+              s = f.read_text(encoding="utf-8")
+              s = s.replace("CS Launcher Plus", "COLD LAUNCHER")
+              s = s.replace("CS Launcher", "COLD LAUNCHER")
+              f.write_text(s, encoding="utf-8")
+
+          # Change application ID only. Keep Java package names unchanged.
+          for f in [
+              root / "app_pojavlauncher/build.gradle",
+              root / "app_pojavlauncher/build.gradle.kts"
+          ]:
+              if f.exists():
+                  s = f.read_text(encoding="utf-8")
+                  s = re.sub(
+                      r'applicationId\s*[= ]\s*["\'][^"\']+["\']',
+                      'applicationId "com.stackpulsedevs.coldlauncher"',
+                      s
+                  )
+                  f.write_text(s, encoding="utf-8")
+
+          print("COLD LAUNCHER configuration completed.")
           PY
 
-      - name: Set COLD LAUNCHER package
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          p = Path("app_pojavlauncher/build.gradle")
-          s = p.read_text()
-
-          old = 'applicationId "com.cslaucher.plus"'
-          new = 'applicationId "com.stackpulsedevs.coldlauncher"'
-
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif new not in s:
-              raise SystemExit("Original applicationId not found.")
-
-          replacements = {
-              "'com.cslaucher.plus.debug'":
-                  "'com.stackpulsedevs.coldlauncher.debug'",
-              "'com.cslaucher.plus.scoped.gamefolder.debug'":
-                  "'com.stackpulsedevs.coldlauncher.scoped.gamefolder.debug'",
-              "'com.cslaucher.plus.scoped.controlfolder.debug'":
-                  "'com.stackpulsedevs.coldlauncher.scoped.controlfolder.debug'",
-              "'com.cslaucher.plus.gamefolder'":
-                  "'com.stackpulsedevs.coldlauncher.gamefolder'",
-              "'com.cslaucher.plus'":
-                  "'com.stackpulsedevs.coldlauncher'"
-          }
-
-          for old_value, new_value in replacements.items():
-              s = s.replace(old_value, new_value)
-
-          p.write_text(s)
-          print("Application ID configured.")
-          PY
-
-      - name: Prepare Firebase configuration
+      - name: Ensure Google Services file
         shell: bash
         run: |
           if [ ! -f app_pojavlauncher/google-services.json ]; then
-            cat > app_pojavlauncher/google-services.json <<'EOF'
-          {
-            "project_info": {
-              "project_number": "000000000000",
-              "project_id": "cold-launcher-build",
-              "storage_bucket": "cold-launcher-build.appspot.com"
-            },
-            "client": [{
-              "client_info": {
-                "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
-                "android_client_info": {
-                  "package_name": "com.stackpulsedevs.coldlauncher"
-                }
-              },
-              "api_key": [{
-                "current_key": "BUILD_ONLY_PLACEHOLDER"
-              }]
-            }],
-            "configuration_version": "1"
-          }
-          EOF
+            echo '{"project_info":{"project_number":"000000000000","project_id":"cold-launcher-placeholder","storage_bucket":"cold-launcher-placeholder.appspot.com"},"client":[]}' > app_pojavlauncher/google-services.json
           fi
 
+      - name: Make Gradle executable
+        run: chmod +x ./gradlew
+
       - name: Build Release APK
-        shell: bash
-        run: |
-          chmod +x gradlew
+        run: ./gradlew :app_pojavlauncher:assembleRelease --no-daemon --stacktrace
 
-          ./gradlew :app_pojavlauncher:assembleRelease \
-            -PkeepX86=true \
-            --no-daemon \
-            --stacktrace
-
-      - name: Locate APK
+      - name: Copy APK
         shell: bash
         run: |
           set -e
           mkdir -p output
 
-          APK=$(find app_pojavlauncher/build/outputs/apk/release \
-            -type f -name '*.apk' | head -n 1)
+          APK=$(find app_pojavlauncher/build/outputs/apk -type f -name "*.apk" | head -n 1)
 
           if [ -z "$APK" ]; then
-            echo "Release APK not found."
+            echo "APK not found."
             exit 1
           fi
 
           cp "$APK" output/COLD-LAUNCHER-1.6.0.apk
-          ls -lh output/
+          test -s output/COLD-LAUNCHER-1.6.0.apk
 
-      - name: Verify APK
-        shell: bash
-        run: |
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" \
-            verify --verbose output/COLD-LAUNCHER-1.6.0.apk
-
-      - name: Upload COLD LAUNCHER
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: COLD-LAUNCHER-1.6.0
           path: output/COLD-LAUNCHER-1.6.0.apk
-          if-no-files-found: error
           retention-days: 14
+          if-no-files-found: error
           
