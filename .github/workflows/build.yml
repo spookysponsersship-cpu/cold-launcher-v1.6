@@ -1,5 +1,5 @@
 
-name: Build COLD LAUNCHER 1.6.0 FIXED
+name: Build COLD LAUNCHER 1.6.0 - Startup Fix
 
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Fixed Rebranded APK
+    name: Build ColdLauncher APK
     runs-on: ubuntu-22.04
     timeout-minutes: 60
 
@@ -55,7 +55,7 @@ jobs:
           java -jar apktool.jar d -f original.apk -o decoded
           test -f decoded/AndroidManifest.xml
 
-      - name: Rebrand App and Change Package ID
+      - name: Rebrand App
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -72,8 +72,8 @@ jobs:
           tree = ET.parse(MANIFEST)
           root = tree.getroot()
 
-          OLD_PACKAGE = root.get("package")
-          if not OLD_PACKAGE:
+          old_package = root.get("package")
+          if not old_package:
               raise RuntimeError("Original package not found")
 
           root.set("package", NEW_PACKAGE)
@@ -87,7 +87,7 @@ jobs:
           tree.write(MANIFEST, encoding="utf-8", xml_declaration=True)
 
           replacements = [
-              (OLD_PACKAGE, NEW_PACKAGE),
+              (old_package, NEW_PACKAGE),
               ("CS Launcher Plus", "COLD LAUNCHER"),
               ("CSLauncherPlus", "ColdLauncher"),
               ("cslauncher", "coldlauncher"),
@@ -139,29 +139,81 @@ jobs:
           if check.get("package") != NEW_PACKAGE:
               raise RuntimeError("Package ID verification failed")
 
-          print("Rebranding complete:", changed, "files")
-          print("Package:", NEW_PACKAGE)
+          print("Rebranding complete:", changed)
+          print("Package ID:", NEW_PACKAGE)
           PY
 
-      - name: Fix Manifest Class Name Case
+      - name: Fix Manifest Component Class Names
         run: |
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           from pathlib import Path
 
           manifest = Path("decoded/AndroidManifest.xml")
+
+          ns = "http://schemas.android.com/apk/res/android"
+          android = "{" + ns + "}"
+
+          actual = "com.StackPulseDevs.coldlauncher"
+          package_id = "com.stackpulsedevs.coldlauncher"
+
           tree = ET.parse(manifest)
           root = tree.getroot()
 
-          lower = "com.stackpulsedevs.coldlauncher."
-          actual = "com.StackPulseDevs.coldlauncher."
+          component_tags = {
+              "application",
+              "activity",
+              "activity-alias",
+              "service",
+              "receiver",
+              "provider",
+              "instrumentation",
+          }
+
+          application_class_attributes = {
+              "name",
+              "backupAgent",
+              "appComponentFactory",
+              "manageSpaceActivity",
+              "zygotePreloadName",
+          }
+
+          def fix_class(value):
+              if not value:
+                  return value
+
+              if value.startswith(actual + "."):
+                  return value
+
+              if value.startswith(package_id + "."):
+                  return actual + value[len(package_id):]
+
+              if value.startswith("."):
+                  return actual + value
+
+              if "." not in value:
+                  return actual + "." + value
+
+              return value
 
           for element in root.iter():
-              for key, value in list(element.attrib.items()):
-                  if key == "package":
-                      continue
-                  if lower in value:
-                      element.set(key, value.replace(lower, actual))
+              tag = element.tag.split("}")[-1]
+
+              if tag in component_tags:
+                  attr = android + "name"
+                  if attr in element.attrib:
+                      element.set(attr, fix_class(element.get(attr)))
+
+              if tag == "activity-alias":
+                  attr = android + "targetActivity"
+                  if attr in element.attrib:
+                      element.set(attr, fix_class(element.get(attr)))
+
+              if tag == "application":
+                  for name in application_class_attributes:
+                      attr = android + name
+                      if attr in element.attrib:
+                          element.set(attr, fix_class(element.get(attr)))
 
           tree.write(
               manifest,
@@ -171,11 +223,22 @@ jobs:
 
           check = ET.parse(manifest).getroot()
 
-          if check.get("package") != "com.stackpulsedevs.coldlauncher":
-              raise RuntimeError("Package ID changed unexpectedly")
+          if check.get("package") != package_id:
+              raise RuntimeError("Application package ID changed")
 
-          print("Manifest class references fixed.")
-          print("Application package remains lowercase.")
+          app = check.find("application")
+          launcher_found = False
+
+          for element in check.iter():
+              if element.get(android + "name") == actual + ".LauncherActivity":
+                  launcher_found = True
+
+          if not launcher_found:
+              raise RuntimeError("Correct LauncherActivity reference not found")
+
+          print("Manifest component class names corrected.")
+          print("LauncherActivity:", actual + ".LauncherActivity")
+          print("Package ID:", package_id)
           PY
 
       - name: Hide Home Screen Cards
@@ -207,9 +270,6 @@ jobs:
 
               print("Hidden:", path)
 
-          print("Home cards hidden.")
-          PY
-
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o unsigned.apk
@@ -220,10 +280,34 @@ jobs:
           $ANDROID_HOME/build-tools/35.0.0/zipalign \
             -f -v 4 unsigned.apk aligned.apk
 
-      - name: Verify Package ID
+      - name: Verify Manifest and Package
         run: |
+          python3 - <<'PY'
+          import zipfile
+
+          with zipfile.ZipFile("aligned.apk") as apk:
+              manifest = apk.read("AndroidManifest.xml")
+              dex = apk.read("classes.dex")
+
+          text = manifest.decode("utf-16le", "ignore")
+
+          expected = "com.StackPulseDevs.coldlauncher.LauncherActivity"
+
+          if expected not in text:
+              raise RuntimeError("LauncherActivity namespace mismatch")
+
+          if "com.stackpulsedevs.coldlauncher" not in text:
+              raise RuntimeError("Package ID missing")
+
+          if b"Lcom/StackPulseDevs/coldlauncher/LauncherActivity;" not in dex:
+              raise RuntimeError("LauncherActivity class missing from DEX")
+
+          print("Manifest LauncherActivity verified.")
+          print("DEX LauncherActivity verified.")
+          print("Package ID verified.")
+          PY
+
           $ANDROID_HOME/build-tools/35.0.0/aapt dump badging aligned.apk | head -n 1
-          $ANDROID_HOME/build-tools/35.0.0/aapt dump badging aligned.apk | grep -F "com.stackpulsedevs.coldlauncher"
 
       - name: Generate Keystore
         run: |
@@ -255,7 +339,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: COLD-LAUNCHER-1.6.0-FIXED
+          name: COLD-LAUNCHER-STARTUP-FIX
           path: COLD-LAUNCHER-1.6.0.apk
           retention-days: 30
           if-no-files-found: error
