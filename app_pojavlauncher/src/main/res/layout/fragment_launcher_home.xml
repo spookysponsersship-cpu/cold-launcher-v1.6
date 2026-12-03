@@ -294,7 +294,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toStartOf="@id/lh_center_guide"
             app:layout_constraintTop_toBottomOf="@id/lh_hero_name"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintBottom_toTopOf="@id/lh_library" />
 
         <!-- LAUNCH capsule + pencil. Bottom-anchored ABOVE the carousel with a
              fixed gap → clear separation, can NEVER cover New Instance. -->
