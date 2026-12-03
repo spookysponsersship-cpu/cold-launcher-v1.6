@@ -229,6 +229,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app_pojavlauncher:assembleRelease \
+            -PkeepX86=true \
             --no-daemon \
             --stacktrace
 
