@@ -31,7 +31,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Setup Android SDK manually
+      - name: Setup Android SDK
         shell: bash
         run: |
           set -e
@@ -72,14 +72,17 @@ jobs:
           java = app / "src/main/java/net/kdt/pojavlaunch"
           layout = app / "src/main/res/layout/fragment_launcher_home.xml"
           home_java = java / "fragments/LauncherHomeFragment.java"
+          menu_java = java / "fragments/MainMenuFragment.java"
           links = java / "CsLinks.java"
           gradle = app / "build.gradle"
+          values = app / "src/main/res/values/strings.xml"
 
-          for f in (layout, home_java, links, gradle):
+          required = [layout, home_java, menu_java, links, gradle, values]
+          for f in required:
               if not f.exists():
                   raise SystemExit(f"Missing required file: {f}")
 
-          # Remove only the YouTube button from Home.
+          # Remove only the YouTube button from the Home brand cluster.
           xml = layout.read_text(encoding="utf-8")
 
           xml, count = re.subn(
@@ -90,11 +93,11 @@ jobs:
           )
 
           if count != 1:
-              raise SystemExit("YouTube Home button not found exactly once.")
+              raise SystemExit("YouTube Home button was not found exactly once.")
 
           layout.write_text(xml, encoding="utf-8")
 
-          # Remove YouTube Home click listener and animation.
+          # Remove YouTube Java references and click listener.
           s = home_java.read_text(encoding="utf-8")
 
           s, count = re.subn(
@@ -128,13 +131,26 @@ jobs:
 
           home_java.write_text(s, encoding="utf-8")
 
-          # Update Discord invite in Java and XML resources.
+          # The Browse Resources view is absent from the current layout.
+          # Keep the Java variable null so any existing animation references compile.
+          m = menu_java.read_text(encoding="utf-8")
+
+          m, count = re.subn(
+              r'Button\s+mBrowserResourcesButton\s*=\s*view\.findViewById\(R\.id\.browser_resources_button\);',
+              'Button mBrowserResourcesButton = null;',
+              m,
+              count=1
+          )
+
+          if count != 1:
+              raise SystemExit("Could not safely neutralize missing Browse Resources view reference.")
+
+          menu_java.write_text(m, encoding="utf-8")
+
+          # Update Discord invite URLs throughout Java and XML resources.
           changed = 0
 
-          for folder in (
-              app / "src/main/java",
-              app / "src/main/res"
-          ):
+          for folder in (app / "src/main/java", app / "src/main/res"):
               for f in folder.rglob("*"):
                   if not f.is_file() or f.suffix not in (".java", ".xml", ".kt"):
                       continue
@@ -170,12 +186,12 @@ jobs:
               if n < 1:
                   raise SystemExit(f"Could not update {name}.")
 
-          # Preserve the original application ID.
+          # Preserve the original package ID.
           if 'applicationId "com.cslaucher.plus"' not in g:
               raise SystemExit("Original application ID changed unexpectedly.")
 
-          # Do not generate fake Firebase credentials.
-          # Disable Google Services plugin only if no real config exists.
+          # Do not create fake Firebase credentials or fake google-services.json.
+          # Disable Google Services plugin only when no real config exists.
           if not (app / "google-services.json").exists():
               g = re.sub(
                   r'(?m)^[ \t]*id\s+[\'"]com\.google\.gms\.google-services[\'"]\s*\n',
@@ -185,22 +201,31 @@ jobs:
 
           gradle.write_text(g, encoding="utf-8")
 
-          # Update base app label.
-          values = app / "src/main/res/values/strings.xml"
+          # Add the official database URL already used as the Java fallback.
+          # This is not a fabricated Firebase project or credential.
+          v = values.read_text(encoding="utf-8")
 
-          if values.exists():
-              v = values.read_text(encoding="utf-8")
-              v = re.sub(
-                  r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
-                  r'\1COLD LAUNCHER\2',
-                  v,
-                  count=1
+          if 'name="firebase_database_url"' not in v:
+              v = v.replace(
+                  '</resources>',
+                  '    <string name="firebase_database_url" translatable="false">https://cs-launcher-v3-default-rtdb.asia-southeast1.firebasedatabase.app</string>\n</resources>'
               )
-              values.write_text(v, encoding="utf-8")
+
+          # Update app label.
+          v = re.sub(
+              r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
+              r'\1COLD LAUNCHER\2',
+              v,
+              count=1
+          )
+
+          values.write_text(v, encoding="utf-8")
 
           print("COLD LAUNCHER configuration completed.")
           print("YouTube Home button removed.")
+          print("Browse Resources missing-view reference neutralized.")
           print("Discord invite updated.")
+          print("Firebase resource compile error fixed.")
           print("Original package ID preserved.")
           PY
 
@@ -218,9 +243,15 @@ jobs:
             exit 1
           fi
 
+          grep -q 'firebase_database_url' \
+            app_pojavlauncher/src/main/res/values/strings.xml
+
           grep -R -q 'jsnJC6nNPH' \
             app_pojavlauncher/src/main/java \
             app_pojavlauncher/src/main/res
+
+          grep -q 'applicationId "com.cslaucher.plus"' \
+            app_pojavlauncher/build.gradle
 
           echo "Source checks passed."
 
