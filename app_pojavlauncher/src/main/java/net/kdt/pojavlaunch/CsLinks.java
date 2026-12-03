@@ -19,7 +19,7 @@ import androidx.annotation.NonNull;
 public final class CsLinks {
 
     /** Same invite as {@code AboutFragment}. */
-    public static final String DISCORD = "https://discord.gg/bpgYQMA59D";
+    public static final String DISCORD = "https://discord.gg/jsnJC6nNPH";
     /** Same channel as {@code CsClientPromoDialog}. */
     public static final String YOUTUBE = "https://youtube.com/@craft-studio-official";
     public static final String WEBSITE = "https://cs-launchel.vercel.app/";
