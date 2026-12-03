@@ -48,6 +48,25 @@ jobs:
                   print("MATCHING BASELINE:", p)
           PY
 
+
+      - name: Inspect launcher shell and navigation XML
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for rel in [
+              "decoded/res/layout/activity_pojav_launcher.xml",
+              "decoded/res/layout/include_lh_dock.xml",
+              "decoded/res/layout/fragment_launcher.xml",
+              "decoded/res/layout/fragment_launcher_home.xml"
+          ]:
+              p = Path(rel)
+              print("\\n========== " + rel + " ==========")
+              if p.exists():
+                  print(p.read_text(encoding="utf-8")[:18000])
+              else:
+                  print("NOT PRESENT IN APK")
+          PY
+
       - name: Print UI layout structure and clickable controls
         run: |
           python3 - <<'PY'
