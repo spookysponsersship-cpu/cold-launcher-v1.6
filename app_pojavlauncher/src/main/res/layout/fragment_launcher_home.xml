@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ═══════════════════════════════════════════════════════════════════════════
-     Cold Launcher — LAUNCHER HOME "STAGE" v2 (fixes pass)
+     CS Launcher — LAUNCHER HOME "STAGE" v2 (fixes pass)
 
      Full-bleed primary-instance artwork + layered legibility scrim.
      One intentional composition:
@@ -52,9 +52,12 @@
             android:layout_width="0dp"
             android:layout_height="0dp"
             android:orientation="vertical"
-            app:layout_constraintGuide_percent="0.50" />
+            app:layout_constraintGuide_percent="0.47" />
 
-        <!-- COLD LAUNCHER brand mark and Discord community link. -->
+        <!-- ═══ BRAND CLUSTER (top-left, Phase 8) ═══
+             Launcher mark + name, then two community pills: YouTube (red)
+             and Discord (blurple). Mirrors the account chip on the right.
+             Links come from CsLinks (same URLs as the About page). -->
         <LinearLayout
             android:id="@+id/lh_brand_cluster"
             android:layout_width="wrap_content"
@@ -257,8 +260,7 @@
             android:id="@+id/lh_hero_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:layout_marginStart="18dp"
+            android:layout_marginTop="30dp"
             android:maxWidth="230dp"
             android:singleLine="true"
             android:ellipsize="end"
@@ -274,9 +276,8 @@
             android:shadowDy="1"
             android:shadowRadius="6"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/lh_center_guide"
-            app:layout_constraintTop_toBottomOf="@id/lh_account_chip"
-            app:layout_constraintHorizontal_bias="0.50" />
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/lh_account_chip" />
 
         <!-- 3D player. IMPORTANT: this GLSurfaceView has setZOrderOnTop(true),
              so it is drawn ABOVE every sibling view. Its top is therefore
@@ -292,9 +293,9 @@
             android:layout_marginTop="0dp"
             android:layout_marginBottom="2dp"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/lh_center_guide"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/lh_hero_name"
-            app:layout_constraintBottom_toTopOf="@id/lh_library" />
+            app:layout_constraintBottom_toTopOf="@id/lh_launch_row" />
 
         <!-- LAUNCH capsule + pencil. Bottom-anchored ABOVE the carousel with a
              fixed gap → clear separation, can NEVER cover New Instance. -->
@@ -417,15 +418,9 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:background="@drawable/bg_cold_neon_card"
-            android:padding="14dp"
-            android:layout_marginStart="18dp"
-            android:layout_marginEnd="18dp"
-            app:layout_constraintStart_toEndOf="@id/lh_center_guide"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/lh_account_chip"
             app:layout_constraintBottom_toTopOf="@id/lh_launch_specs"
-            app:layout_constraintVertical_bias="0.50"
             android:layout_marginBottom="6dp">
 
             <!-- Signature launch capsule: wave/glow morph + STOP-cancel. -->
@@ -494,7 +489,7 @@
             android:paddingHorizontal="12dp"
             android:paddingVertical="4dp"
             android:layout_marginBottom="8dp"
-            app:layout_constraintStart_toEndOf="@id/lh_center_guide"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintBottom_toTopOf="@id/lh_library">
 
