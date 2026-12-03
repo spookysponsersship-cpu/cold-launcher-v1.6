@@ -1,0 +1,115 @@
+name: Inspect COLD LAUNCHER 1.6.0 UI Layouts
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download Original CS Launcher Plus 1.6.0
+        run: |
+          curl -fL --retry 3 "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk" -o original.apk
+          test -s original.apk
+
+      - name: Decode APK
+        run: |
+          curl -fL --retry 3 "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" -o apktool.jar
+          test -s apktool.jar
+          java -jar apktool.jar d -f original.apk -o decoded
+
+      - name: Apply the same home-card visibility change as the working APK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for p in [
+              Path("decoded/res/layout/fragment_right_pane_home.xml"),
+              Path("decoded/res/layout-v22/fragment_right_pane_home.xml")
+          ]:
+              if p.exists():
+                  s = p.read_text(encoding="utf-8")
+                  target = 'android:id="@id/home_cards_row"'
+                  if target in s and 'android:visibility="gone"' not in s:
+                      s = s.replace(target, target + ' android:visibility="gone"', 1)
+                      p.write_text(s, encoding="utf-8")
+                  print("MATCHING BASELINE:", p)
+          PY
+
+      - name: Print UI layout structure and clickable controls
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          base = Path("decoded/res")
+          A = "{http://schemas.android.com/apk/res/android}"
+          wanted = ("fragment_right_pane_home.xml",)
+          candidates = sorted(base.rglob("fragment_right_pane_home.xml"))
+
+          print("\n========== HOME LAYOUT FILES ==========")
+          for p in candidates:
+              print("\n###", p)
+              try:
+                  root = ET.parse(p).getroot()
+              except Exception as e:
+                  print("XML PARSE ERROR:", e)
+                  continue
+
+              def walk(node, depth=0):
+                  tag = node.tag.split("}")[-1]
+                  rid = node.get(A + "id", "")
+                  rid = rid.replace("@+id/", "").replace("@id/", "")
+                  attrs = []
+                  for key in ("text", "contentDescription", "visibility",
+                              "onClick", "layout_width", "layout_height",
+                              "layout_gravity", "gravity", "orientation",
+                              "layout_weight", "src", "background"):
+                      val = node.get(A + key)
+                      if val is not None:
+                          attrs.append(f"{key}={val}")
+                  line = "  " * depth + tag
+                  if rid:
+                      line += f"  id={rid}"
+                  if attrs:
+                      line += "  [" + "; ".join(attrs) + "]"
+                  print(line[:500])
+                  for child in list(node):
+                      walk(child, depth + 1)
+
+              walk(root)
+
+          print("\n========== RELATED LAYOUT FILES ==========")
+          keys = ("launcher", "home", "right_pane", "play", "profile", "account", "server")
+          for p in sorted(base.glob("layout*/**/*.xml")):
+              if any(k in p.name.lower() for k in keys):
+                  print(p)
+
+          print("\n========== RELEVANT RESOURCE IDS ==========")
+          found = set()
+          for p in base.rglob("*.xml"):
+              try:
+                  root = ET.parse(p).getroot()
+              except Exception:
+                  continue
+              for node in root.iter():
+                  rid = node.get(A + "id", "")
+                  clean = rid.replace("@+id/", "").replace("@id/", "")
+                  if clean and any(k in clean.lower() for k in
+                      ("play", "profile", "account", "home", "server", "download", "button")):
+                      found.add((clean, str(p)))
+          for rid, path in sorted(found):
+              print(rid, "=>", path)
+          PY
