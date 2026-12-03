@@ -24,22 +24,26 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK components
         shell: bash
         run: |
           set -e
+
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
           SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
             -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found"
+            echo "sdkmanager not found!"
             exit 1
           fi
+
+          echo "Using: $SDKMANAGER"
 
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
 
@@ -57,9 +61,7 @@ jobs:
           import re
 
           # Update Discord invite
-          links = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java"
-          )
+          links = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java")
           s = links.read_text()
           s = s.replace(
               "https://discord.gg/bpgYQMA59D",
@@ -67,14 +69,12 @@ jobs:
           )
           links.write_text(s)
 
-          # Remove YouTube button from launcher home
-          layout = Path(
-              "app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml"
-          )
+          # Remove YouTube button from home layout
+          layout = Path("app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml")
           xml = layout.read_text()
 
           updated, count = re.subn(
-              r'<LinearLayout\s+android:id="@"\+id/lh_btn_youtube".*?</LinearLayout>',
+              r'<LinearLayout\s+android:id="@\+id/lh_btn_youtube".*?</LinearLayout>',
               '',
               xml,
               count=1,
@@ -82,14 +82,12 @@ jobs:
           )
 
           if count != 1:
-              raise SystemExit("YouTube button was not found in home layout.")
+              raise SystemExit("YouTube home button not found.")
 
           layout.write_text(updated)
 
-          # Remove YouTube click handling
-          home = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java"
-          )
+          # Remove YouTube click listener
+          home = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java")
           s = home.read_text()
 
           s = s.replace(
@@ -106,7 +104,7 @@ jobs:
           )
 
           if count != 1:
-              raise SystemExit("YouTube click listener was not found.")
+              raise SystemExit("YouTube click listener not found.")
 
           s = re.sub(
               r'^\s*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n',
@@ -117,12 +115,8 @@ jobs:
 
           home.write_text(s)
 
-          print("Discord updated and YouTube button removed.")
-
-          # Fix missing Browse Resources ID reference
-          main_menu = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
-          )
+          # Remove obsolete Browse Resources Java references
+          main_menu = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java")
           s = main_menu.read_text()
 
           s = s.replace(
@@ -140,29 +134,25 @@ jobs:
 
           s = s.replace(", mBrowserResourcesButton", "")
 
-          if "R.id.browser_resources_button" in s or "mBrowserResourcesButton" in s:
-              raise SystemExit("Browse Resources references remain in MainMenuFragment.")
+          if "browser_resources_button" in s or "mBrowserResourcesButton" in s:
+              raise SystemExit("Browse Resources references remain.")
 
           main_menu.write_text(s)
-          print("Removed obsolete Browse Resources Java references.")
 
-          # Add missing Firebase database URL resource
-          strings = Path(
-              "app_pojavlauncher/src/main/res/values/strings.xml"
-          )
+          # Add missing Firebase string resource
+          strings = Path("app_pojavlauncher/src/main/res/values/strings.xml")
           xml = strings.read_text()
 
-          if not re.search(
-              r'<string\s+name="firebase_database_url"',
-              xml
-          ):
+          if 'name="firebase_database_url"' not in xml:
+              if "</resources>" not in xml:
+                  raise SystemExit("strings.xml resources closing tag not found.")
               xml = xml.replace(
                   "</resources>",
                   '    <string name="firebase_database_url" translatable="false"></string>\n</resources>'
               )
               strings.write_text(xml)
 
-          print("Firebase database URL resource checked.")
+          print("Launcher configuration completed.")
           PY
 
       - name: Set COLD LAUNCHER package
@@ -177,11 +167,10 @@ jobs:
           old = 'applicationId "com.cslaucher.plus"'
           new = 'applicationId "com.stackpulsedevs.coldlauncher"'
 
-          if old not in s:
-              if new not in s:
-                  raise SystemExit("Original applicationId not found.")
-          else:
+          if old in s:
               s = s.replace(old, new, 1)
+          elif new not in s:
+              raise SystemExit("Application ID not found.")
 
           s = s.replace(
               "'com.cslaucher.plus.debug'",
@@ -205,7 +194,7 @@ jobs:
           )
 
           p.write_text(s)
-          print("Application ID configured.")
+          print("Package ID configured.")
           PY
 
       - name: Prepare Firebase configuration
