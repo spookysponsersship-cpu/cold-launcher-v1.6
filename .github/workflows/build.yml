@@ -26,10 +26,27 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        continue-on-error: true
 
-      - name: Install Android SDK packages
+      - name: Accept Android SDK Licenses
+        shell: bash
         run: |
-          sdkmanager --install \
+          set +e
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "Using Android SDK: $SDK_ROOT"
+
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
+            -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager not found!"
+            exit 1
+          fi
+
+          echo "Using: $SDKMANAGER"
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
+
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
@@ -41,86 +58,40 @@ jobs:
           from pathlib import Path
           import re
 
-          # Update Discord link in the actual Java source.
-          links = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java"
-          )
+          links = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java")
           s = links.read_text()
-
           old = 'https://discord.gg/bpgYQMA59D'
           new = 'https://discord.gg/jsnJC6nNPH'
-
           if old not in s:
-              raise SystemExit("Old Discord URL not found. Stopping safely.")
-
+              raise SystemExit("Old Discord URL not found.")
           links.write_text(s.replace(old, new))
 
-          # Remove only the YouTube pill from the Home layout.
-          layout = Path(
-              "app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml"
-          )
+          layout = Path("app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml")
           xml = layout.read_text()
-
-          pattern = (
-              r'<LinearLayout\s+'
-              r'android:id="@\+id/lh_btn_youtube".*?'
-              r'</LinearLayout>'
-          )
-
-          updated, count = re.subn(
-              pattern, '', xml, count=1, flags=re.S
-          )
-
+          pattern = r'<LinearLayout\s+android:id="@\+id/lh_btn_youtube".*?</LinearLayout>'
+          updated, count = re.subn(pattern, '', xml, count=1, flags=re.S)
           if count != 1:
-              raise SystemExit("Home YouTube button not found. Stopping safely.")
-
+              raise SystemExit("Home YouTube button not found.")
           layout.write_text(updated)
 
-          # Remove the YouTube click listener and animation from Java.
-          home = Path(
-              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java"
-          )
+          home = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java")
           s = home.read_text()
+          s = s.replace('        View yt = view.findViewById(R.id.lh_btn_youtube);\n', '')
 
-          s = s.replace(
-              '        View yt = view.findViewById(R.id.lh_btn_youtube);\n',
-              ''
-          )
-
-          block = """        if (yt != null) yt.setOnClickListener(v -> {
-                      net.kdt.pojavlaunch.Anime.pop(v);
-                      v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                      net.kdt.pojavlaunch.CsLinks.open(v.getContext(), net.kdt.pojavlaunch.CsLinks.YOUTUBE);
-                  });
-          """
-
-          if block in s:
-              s = s.replace(block, '', 1)
-          else:
-              # Match the actual source formatting without deleting Discord.
-              s, n = re.subn(
-                  r'        if \(yt != null\) yt\.setOnClickListener\(v -> \{.*?'
-                  r'        \}\);\n',
-                  '',
-                  s,
-                  count=1,
-                  flags=re.S
-              )
-              if n != 1:
-                  raise SystemExit("YouTube click listener not found.")
-
-          s = re.sub(
-              r'^\s*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n',
+          s, n = re.subn(
+              r'        if \(yt != null\) yt\.setOnClickListener\(v -> \{.*?        \}\);\n',
               '',
               s,
-              flags=re.M
+              count=1,
+              flags=re.S
           )
+          if n != 1:
+              raise SystemExit("YouTube click listener not found.")
 
+          s = re.sub(r'^\s*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n', '', s, flags=re.M)
           home.write_text(s)
 
-          print("Discord link updated.")
-          print("Home YouTube button removed.")
-          print("GitHub and Discord buttons preserved.")
+          print("Discord updated; Home YouTube button removed.")
           PY
 
       - name: Set COLD LAUNCHER package
@@ -138,28 +109,11 @@ jobs:
               raise SystemExit("Original applicationId not found.")
 
           s = s.replace(old, new, 1)
-
-          s = s.replace(
-              "'com.cslaucher.plus.debug'",
-              "'com.stackpulsedevs.coldlauncher.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.scoped.gamefolder.debug'",
-              "'com.stackpulsedevs.coldlauncher.scoped.gamefolder.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.scoped.controlfolder.debug'",
-              "'com.stackpulsedevs.coldlauncher.scoped.controlfolder.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.gamefolder'",
-              "'com.stackpulsedevs.coldlauncher.gamefolder'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus'",
-              "'com.stackpulsedevs.coldlauncher'"
-          )
-
+          s = s.replace("'com.cslaucher.plus.debug'", "'com.stackpulsedevs.coldlauncher.debug'")
+          s = s.replace("'com.cslaucher.plus.scoped.gamefolder.debug'", "'com.stackpulsedevs.coldlauncher.scoped.gamefolder.debug'")
+          s = s.replace("'com.cslaucher.plus.scoped.controlfolder.debug'", "'com.stackpulsedevs.coldlauncher.scoped.controlfolder.debug'")
+          s = s.replace("'com.cslaucher.plus.gamefolder'", "'com.stackpulsedevs.coldlauncher.gamefolder'")
+          s = s.replace("'com.cslaucher.plus'", "'com.stackpulsedevs.coldlauncher'")
           s = s.replace('"CS Launcher Plus"', '"COLD LAUNCHER"')
 
           p.write_text(s)
@@ -169,7 +123,7 @@ jobs:
       - name: Prepare Firebase build configuration
         run: |
           if [ ! -f app_pojavlauncher/google-services.json ]; then
-            echo "Firebase config is missing; creating build-only placeholder."
+            echo "Firebase config missing; creating build-only placeholder."
             cat > app_pojavlauncher/google-services.json <<'EOF'
           {
             "project_info": {
@@ -216,7 +170,7 @@ jobs:
 
       - name: Verify APK
         run: |
-          $ANDROID_HOME/build-tools/34.0.0/apksigner \
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" \
             verify --verbose output/COLD-LAUNCHER-1.6.0.apk
 
       - name: Upload COLD LAUNCHER
