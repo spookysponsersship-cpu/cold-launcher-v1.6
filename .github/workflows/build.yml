@@ -101,28 +101,49 @@ jobs:
               f.write_text(s, encoding="utf-8")
 
           # Change application ID only. Keep Java package names unchanged.
-          for f in [
-              root / "app_pojavlauncher/build.gradle",
-              root / "app_pojavlauncher/build.gradle.kts"
-          ]:
-              if f.exists():
-                  s = f.read_text(encoding="utf-8")
-                  s = re.sub(
-                      r'applicationId\s*[= ]\s*["\'][^"\']+["\']',
-                      'applicationId "com.stackpulsedevs.coldlauncher"',
-                      s
-                  )
-                  f.write_text(s, encoding="utf-8")
+          gradle = root / "app_pojavlauncher/build.gradle"
+          s = gradle.read_text(encoding="utf-8")
+          s = re.sub(
+              r'applicationId\s+"[^"]+"',
+              'applicationId "com.stackpulsedevs.coldlauncher"',
+              s,
+              count=1
+          )
+          gradle.write_text(s, encoding="utf-8")
 
           print("COLD LAUNCHER configuration completed.")
           PY
 
-      - name: Ensure Google Services file
+      - name: Create matching Firebase build configuration
         shell: bash
         run: |
-          if [ ! -f app_pojavlauncher/google-services.json ]; then
-            echo '{"project_info":{"project_number":"000000000000","project_id":"cold-launcher-placeholder","storage_bucket":"cold-launcher-placeholder.appspot.com"},"client":[]}' > app_pojavlauncher/google-services.json
-          fi
+          mkdir -p app_pojavlauncher
+          cat > app_pojavlauncher/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "cold-launcher-placeholder",
+              "storage_bucket": "cold-launcher-placeholder.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:123456789012:android:abcdef1234567890",
+                  "android_client_info": {
+                    "package_name": "com.stackpulsedevs.coldlauncher"
+                  }
+                },
+                "api_key": [
+                  {
+                    "current_key": "PLACEHOLDER_API_KEY"
+                  }
+                ],
+                "services": {}
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
