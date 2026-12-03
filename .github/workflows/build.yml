@@ -69,7 +69,7 @@ jobs:
           if main_menu.exists():
               s = main_menu.read_text(encoding="utf-8")
 
-              # Remove YouTube Home button listener.
+              # Remove YouTube button listener.
               s = re.sub(
                   r'(?ms)^[ \t]*Button[ \t]+\w+[ \t]*=[ \t]*view\.findViewById\(R\.id\.lh_btn_youtube\);.*?^[ \t]*\}\);[ \t]*\n?',
                   '',
@@ -77,21 +77,32 @@ jobs:
                   count=1
               )
 
-              # Remove Browse Resources Home button listener.
-              pattern = (
-                  r'(?ms)^[ \t]*Button[ \t]+mBrowserResourcesButton[ \t]*='
-                  r'[ \t]*view\.findViewById\(R\.id\.browser_resources_button\);'
-                  r'[ \t]*\n[ \t]*if[ \t]*\(mBrowserResourcesButton[ \t]*!=[ \t]*null\)'
-                  r'[ \t]*mBrowserResourcesButton\.setOnClickListener\(v[ \t]*->[ \t]*\{'
-                  r'.*?^[ \t]*\}\);[ \t]*\n?'
+              # Keep Browse Resources variable, hide its Home button,
+              # and remove only its Home click action.
+              s = re.sub(
+                  r'(?ms)(^[ \t]*Button[ \t]+mBrowserResourcesButton[ \t]*=[ \t]*view\.findViewById\(R\.id\.browser_resources_button\);)',
+                  r'\1\n        if (mBrowserResourcesButton != null) mBrowserResourcesButton.setVisibility(View.GONE);',
+                  s,
+                  count=1
               )
 
-              s, count = re.subn(pattern, '', s, count=1)
-
-              if count == 0:
-                  print("Browse Resources listener not found; continuing.")
+              s = re.sub(
+                  r'(?ms)^[ \t]*if[ \t]*\(mBrowserResourcesButton[ \t]*!=[ \t]*null\)[ \t]*mBrowserResourcesButton\.setOnClickListener\(v[ \t]*->[ \t]*\{.*?^[ \t]*\}\);[ \t]*\n?',
+                  '',
+                  s,
+                  count=1
+              )
 
               main_menu.write_text(s, encoding="utf-8")
+
+          # Add the Firebase database URL string if missing.
+          strings_file = root / "app_pojavlauncher/src/main/res/values/strings.xml"
+          if strings_file.exists():
+              xml = strings_file.read_text(encoding="utf-8")
+              if not re.search(r'<string\s+name=["\']firebase_database_url["\']', xml):
+                  entry = '\n    <string name="firebase_database_url">https://cs-launcher-v3-default-rtdb.asia-southeast1.firebasedatabase.app</string>\n'
+                  xml = re.sub(r'</resources\s*>', entry + '</resources>', xml, count=1)
+                  strings_file.write_text(xml, encoding="utf-8")
 
           # Update launcher name.
           for f in root.glob("app_pojavlauncher/src/main/res/values*/strings.xml"):
@@ -100,7 +111,7 @@ jobs:
               s = s.replace("CS Launcher", "COLD LAUNCHER")
               f.write_text(s, encoding="utf-8")
 
-          # Change application ID only. Keep Java package names unchanged.
+          # Change application ID only. Keep Java namespace unchanged.
           gradle = root / "app_pojavlauncher/build.gradle"
           s = gradle.read_text(encoding="utf-8")
           s = re.sub(
