@@ -24,26 +24,34 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK components
+      # Do not use android-actions/setup-android@v3.
+      # It attempts to install the deprecated "tools" package.
+      - name: Setup Android SDK safely
         shell: bash
         run: |
           set -e
 
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
 
+          if [ ! -d "$SDK_ROOT" ]; then
+            echo "Android SDK not found at $SDK_ROOT"
+            exit 1
+          fi
+
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/34.0.0" >> "$GITHUB_PATH"
 
           SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" \
             -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager not found!"
+            echo "sdkmanager not found in existing Android SDK."
             exit 1
           fi
 
-          echo "Using: $SDKMANAGER"
+          echo "Using sdkmanager: $SDKMANAGER"
 
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses || true
 
@@ -61,24 +69,32 @@ jobs:
           import re
 
           # Update Discord invite
-          links = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java")
+          links = Path(
+              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/CsLinks.java"
+          )
           s = links.read_text()
+
           s = s.replace(
               "https://discord.gg/bpgYQMA59D",
               "https://discord.gg/jsnJC6nNPH"
           )
+
           links.write_text(s)
 
           # Remove YouTube button from home layout
-          layout = Path("app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml")
+          layout = Path(
+              "app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml"
+          )
           xml = layout.read_text()
 
+          pattern = (
+              r'<LinearLayout\b'
+              r'(?=[^>]*android:id="@\+id/lh_btn_youtube")'
+              r'[^>]*>.*?</LinearLayout>'
+          )
+
           updated, count = re.subn(
-              r'<LinearLayout\s+android:id="@\+id/lh_btn_youtube".*?</LinearLayout>',
-              '',
-              xml,
-              count=1,
-              flags=re.S
+              pattern, '', xml, count=1, flags=re.S
           )
 
           if count != 1:
@@ -87,12 +103,14 @@ jobs:
           layout.write_text(updated)
 
           # Remove YouTube click listener
-          home = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java")
+          home = Path(
+              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/LauncherHomeFragment.java"
+          )
           s = home.read_text()
 
           s = s.replace(
-              '        View yt = view.findViewById(R.id.lh_btn_youtube);\n',
-              ''
+              "        View yt = view.findViewById(R.id.lh_btn_youtube);\n",
+              ""
           )
 
           s, count = re.subn(
@@ -115,44 +133,49 @@ jobs:
 
           home.write_text(s)
 
-          # Remove obsolete Browse Resources Java references
-          main_menu = Path("app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java")
+          # Remove Browse Resources click wiring only
+          main_menu = Path(
+              "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/fragments/MainMenuFragment.java"
+          )
           s = main_menu.read_text()
 
-          s = s.replace(
-              '        Button mBrowserResourcesButton = view.findViewById(R.id.browser_resources_button);\n',
-              ''
+          pattern = (
+              r'        Button mBrowserResourcesButton = '
+              r'view\.findViewById\(R\.id\.browser_resources_button\);\n'
+              r'        if \(mBrowserResourcesButton != null\) '
+              r'mBrowserResourcesButton\.setOnClickListener\(v -> \{'
+              r'.*?        \}\);\n'
           )
 
           s, count = re.subn(
-              r'        if \(mBrowserResourcesButton != null\).*?\n        \}\);\n',
-              '',
-              s,
-              count=1,
-              flags=re.S
+              pattern, '', s, count=1, flags=re.S
           )
 
-          s = s.replace(", mBrowserResourcesButton", "")
+          if count != 1:
+              raise SystemExit("Browse Resources click handler not found.")
 
-          if "browser_resources_button" in s or "mBrowserResourcesButton" in s:
-              raise SystemExit("Browse Resources references remain.")
+          if "mBrowserResourcesButton" in s:
+              raise SystemExit("Browse Resources reference remains.")
 
           main_menu.write_text(s)
 
-          # Add missing Firebase string resource
-          strings = Path("app_pojavlauncher/src/main/res/values/strings.xml")
+          # Add missing Firebase database URL resource if needed
+          strings = Path(
+              "app_pojavlauncher/src/main/res/values/strings.xml"
+          )
           xml = strings.read_text()
 
           if 'name="firebase_database_url"' not in xml:
               if "</resources>" not in xml:
-                  raise SystemExit("strings.xml resources closing tag not found.")
+                  raise SystemExit("strings.xml closing tag not found.")
+
               xml = xml.replace(
                   "</resources>",
                   '    <string name="firebase_database_url" translatable="false"></string>\n</resources>'
               )
               strings.write_text(xml)
 
-          print("Launcher configuration completed.")
+          print("COLD LAUNCHER UI configuration completed.")
           PY
 
       - name: Set COLD LAUNCHER package
@@ -170,31 +193,26 @@ jobs:
           if old in s:
               s = s.replace(old, new, 1)
           elif new not in s:
-              raise SystemExit("Application ID not found.")
+              raise SystemExit("Original applicationId not found.")
 
-          s = s.replace(
-              "'com.cslaucher.plus.debug'",
-              "'com.stackpulsedevs.coldlauncher.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.scoped.gamefolder.debug'",
-              "'com.stackpulsedevs.coldlauncher.scoped.gamefolder.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.scoped.controlfolder.debug'",
-              "'com.stackpulsedevs.coldlauncher.scoped.controlfolder.debug'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus.gamefolder'",
-              "'com.stackpulsedevs.coldlauncher.gamefolder'"
-          )
-          s = s.replace(
-              "'com.cslaucher.plus'",
-              "'com.stackpulsedevs.coldlauncher'"
-          )
+          replacements = {
+              "'com.cslaucher.plus.debug'":
+                  "'com.stackpulsedevs.coldlauncher.debug'",
+              "'com.cslaucher.plus.scoped.gamefolder.debug'":
+                  "'com.stackpulsedevs.coldlauncher.scoped.gamefolder.debug'",
+              "'com.cslaucher.plus.scoped.controlfolder.debug'":
+                  "'com.stackpulsedevs.coldlauncher.scoped.controlfolder.debug'",
+              "'com.cslaucher.plus.gamefolder'":
+                  "'com.stackpulsedevs.coldlauncher.gamefolder'",
+              "'com.cslaucher.plus'":
+                  "'com.stackpulsedevs.coldlauncher'"
+          }
+
+          for old_value, new_value in replacements.items():
+              s = s.replace(old_value, new_value)
 
           p.write_text(s)
-          print("Package ID configured.")
+          print("Application ID configured.")
           PY
 
       - name: Prepare Firebase configuration
@@ -228,6 +246,7 @@ jobs:
         shell: bash
         run: |
           chmod +x gradlew
+
           ./gradlew :app_pojavlauncher:assembleRelease \
             -PkeepX86=true \
             --no-daemon \
@@ -236,6 +255,7 @@ jobs:
       - name: Locate APK
         shell: bash
         run: |
+          set -e
           mkdir -p output
 
           APK=$(find app_pojavlauncher/build/outputs/apk/release \
@@ -250,6 +270,7 @@ jobs:
           ls -lh output/
 
       - name: Verify APK
+        shell: bash
         run: |
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" \
             verify --verbose output/COLD-LAUNCHER-1.6.0.apk
