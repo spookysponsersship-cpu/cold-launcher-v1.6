@@ -1,6 +1,9 @@
 name: Inspect COLD LAUNCHER 1.6.0 UI Layouts
 
 on:
+  push:
+    branches:
+      - cold-launcher-ui-inspection
   workflow_dispatch:
 
 permissions:
