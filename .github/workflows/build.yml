@@ -12,6 +12,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -27,20 +31,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android build components
+      - name: Setup Android SDK manually
         shell: bash
         run: |
           set -e
-          sdkmanager --install \
+
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" \
+            -type f -name sdkmanager | sort -V | tail -n 1)
+
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android SDK manager not found."
+            exit 1
+          fi
+
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          yes | "$SDKMANAGER" \
+            --sdk_root="$ANDROID_HOME" \
+            --licenses >/dev/null || true
+
+          "$SDKMANAGER" \
+            --sdk_root="$ANDROID_HOME" \
+            --install \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0" \
             "ndk;27.3.13750724"
-
-          yes | sdkmanager --licenses || true
 
       - name: Configure COLD LAUNCHER
         shell: bash
@@ -54,66 +71,51 @@ jobs:
           app = Path("app_pojavlauncher")
           java = app / "src/main/java/net/kdt/pojavlaunch"
           layout = app / "src/main/res/layout/fragment_launcher_home.xml"
-          links = java / "CsLinks.java"
           home_java = java / "fragments/LauncherHomeFragment.java"
+          links = java / "CsLinks.java"
           gradle = app / "build.gradle"
 
-          # Check required source files.
-          for f in (layout, links, home_java, gradle):
+          for f in (layout, home_java, links, gradle):
               if not f.exists():
-                  raise SystemExit(f"Required source file missing: {f}")
+                  raise SystemExit(f"Missing required file: {f}")
 
-          # 1. Remove ONLY the YouTube Home button.
+          # Remove only the YouTube button from Home.
           xml = layout.read_text(encoding="utf-8")
 
-          youtube_pattern = (
-              r'\s*<LinearLayout\s+'
-              r'android:id="@\+id/lh_btn_youtube"'
-              r'[\s\S]*?</LinearLayout>\s*'
+          xml, count = re.subn(
+              r'\s*<LinearLayout\s+android:id="@\+id/lh_btn_youtube"[\s\S]*?</LinearLayout>\s*',
+              '\n',
+              xml,
+              count=1
           )
-
-          xml, count = re.subn(youtube_pattern, "\n", xml, count=1)
 
           if count != 1:
-              raise SystemExit(
-                  "YouTube Home button was not found exactly once. "
-                  "Stopping to avoid changing the wrong layout."
-              )
+              raise SystemExit("YouTube Home button not found exactly once.")
 
-          # Remove the small divider immediately before YouTube.
-          divider_pattern = (
-              r'\s*<View\s+'
-              r'android:layout_width="1dp"'
-              r'[\s\S]*?'
-              r'android:background="#2EFFFFFF"\s*/>\s*'
-              r'(?=<LinearLayout\s+android:id="@id/\+id/lh_btn_youtube")'
-          )
-
-          # The YouTube view has already been removed, so no further
-          # layout elements are changed here.
           layout.write_text(xml, encoding="utf-8")
 
-          # 2. Remove YouTube click handling from Home Java.
+          # Remove YouTube Home click listener and animation.
           s = home_java.read_text(encoding="utf-8")
 
-          s = s.replace(
-              '        View yt = view.findViewById(R.id.lh_btn_youtube);\n',
-              ''
+          s, count = re.subn(
+              r'(?m)^[ \t]*View yt = view\.findViewById\(R\.id\.lh_btn_youtube\);\n',
+              '',
+              s,
+              count=1
           )
 
-          listener_pattern = (
-              r'(?ms)^[ \t]*if \(yt != null\) yt\.setOnClickListener'
-              r'\(v -> \{\n.*?^[ \t]*\}\);\n'
+          if count != 1:
+              raise SystemExit("YouTube view reference not found.")
+
+          s, count = re.subn(
+              r'(?ms)^[ \t]*if \(yt != null\) yt\.setOnClickListener\(v -> \{\n.*?^[ \t]*\}\);\n',
+              '',
+              s,
+              count=1
           )
 
-          s, listener_count = re.subn(
-              listener_pattern, '', s, count=1
-          )
-
-          if listener_count != 1:
-              raise SystemExit(
-                  "YouTube click listener was not found. Stopping safely."
-              )
+          if count != 1:
+              raise SystemExit("YouTube click listener not found.")
 
           s = re.sub(
               r'(?m)^[ \t]*net\.kdt\.pojavlaunch\.Anime\.in\(yt,.*\n',
@@ -121,24 +123,20 @@ jobs:
               s
           )
 
-          if "lh_btn_youtube" in s:
-              raise SystemExit(
-                  "YouTube Java reference remains. Stopping safely."
-              )
+          if "lh_btn_youtube" in s or "Anime.in(yt" in s:
+              raise SystemExit("YouTube Java references remain.")
 
           home_java.write_text(s, encoding="utf-8")
 
-          # 3. Update Discord invite URLs in Java/XML source files.
-          changed_links = 0
+          # Update Discord invite in Java and XML resources.
+          changed = 0
 
           for folder in (
               app / "src/main/java",
               app / "src/main/res"
           ):
               for f in folder.rglob("*"):
-                  if not f.is_file():
-                      continue
-                  if f.suffix not in (".java", ".xml", ".kt"):
+                  if not f.is_file() or f.suffix not in (".java", ".xml", ".kt"):
                       continue
 
                   try:
@@ -154,51 +152,42 @@ jobs:
 
                   if n:
                       f.write_text(updated, encoding="utf-8")
-                      changed_links += n
+                      changed += n
 
-          if changed_links == 0:
-              raise SystemExit("No Discord invite URL was found.")
+          if changed == 0:
+              raise SystemExit("Discord invite URL was not found.")
 
-          # 4. Change the displayed application name in Gradle.
+          # Change app display names in Gradle.
           g = gradle.read_text(encoding="utf-8")
 
-          g, app_names = re.subn(
-              r'(resValue\s+"string",\s*"app_name",\s*)"[^"]*"',
-              r'\1"COLD LAUNCHER"',
-              g
-          )
-
-          g, short_names = re.subn(
-              r'(resValue\s+"string",\s*"app_short_name",\s*)"[^"]*"',
-              r'\1"COLD LAUNCHER"',
-              g
-          )
-
-          if app_names < 1 or short_names < 1:
-              raise SystemExit(
-                  "Could not update app_name/app_short_name in build.gradle."
+          for name in ("app_name", "app_short_name"):
+              g, n = re.subn(
+                  r'(resValue\s+"string"\s*,\s*"' + name + r'"\s*,\s*)"[^"]*"',
+                  r'\1"COLD LAUNCHER"',
+                  g
               )
 
-          # 5. Keep the original package ID.
+              if n < 1:
+                  raise SystemExit(f"Could not update {name}.")
+
+          # Preserve the original application ID.
           if 'applicationId "com.cslaucher.plus"' not in g:
-              raise SystemExit(
-                  "Original applicationId is not present. "
-                  "Not changing package identity automatically."
-              )
+              raise SystemExit("Original application ID changed unexpectedly.")
 
-          # 6. Do not invent Firebase credentials.
-          # The repository currently has no google-services.json.
-          # Apply the Google Services plugin only when a real config exists.
+          # Do not generate fake Firebase credentials.
+          # Disable Google Services plugin only if no real config exists.
           if not (app / "google-services.json").exists():
-              g = g.replace(
-                  "    id 'com.google.gms.google-services'\n",
-                  ""
+              g = re.sub(
+                  r'(?m)^[ \t]*id\s+[\'"]com\.google\.gms\.google-services[\'"]\s*\n',
+                  '',
+                  g
               )
 
           gradle.write_text(g, encoding="utf-8")
 
-          # 7. Update the base app_name string too.
+          # Update base app label.
           values = app / "src/main/res/values/strings.xml"
+
           if values.exists():
               v = values.read_text(encoding="utf-8")
               v = re.sub(
@@ -209,26 +198,46 @@ jobs:
               )
               values.write_text(v, encoding="utf-8")
 
-          print("COLD LAUNCHER source configuration complete.")
+          print("COLD LAUNCHER configuration completed.")
           print("YouTube Home button removed.")
           print("Discord invite updated.")
-          print("Original application ID preserved.")
-          print("x86/x86_64 will be retained during the build.")
+          print("Original package ID preserved.")
           PY
+
+      - name: Verify source changes
+        shell: bash
+        run: |
+          set -e
+
+          grep -q 'lh_btn_discord' \
+            app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml
+
+          if grep -q 'lh_btn_youtube' \
+            app_pojavlauncher/src/main/res/layout/fragment_launcher_home.xml; then
+            echo "YouTube button still exists."
+            exit 1
+          fi
+
+          grep -R -q 'jsnJC6nNPH' \
+            app_pojavlauncher/src/main/java \
+            app_pojavlauncher/src/main/res
+
+          echo "Source checks passed."
 
       - name: Make Gradle executable
         run: chmod +x ./gradlew
 
-      - name: Build full Release APK
+      - name: Build Release APK
         shell: bash
         run: |
           set -e
+
           ./gradlew :app_pojavlauncher:assembleRelease \
             -PkeepX86=true \
             --no-daemon \
             --stacktrace
 
-      - name: Verify and prepare APK
+      - name: Verify APK
         shell: bash
         run: |
           set -e
@@ -239,28 +248,23 @@ jobs:
             -type f -name "*.apk" | head -n 1)
 
           if [ -z "$APK" ]; then
-            echo "ERROR: Release APK not found."
+            echo "Release APK not found."
             exit 1
           fi
 
-          if [ ! -s "$APK" ]; then
-            echo "ERROR: APK is empty."
-            exit 1
-          fi
+          test -s "$APK"
 
           cp "$APK" output/COLD-LAUNCHER-1.6.0.apk
 
-          echo "APK size:"
+          echo "Final APK size:"
           du -h output/COLD-LAUNCHER-1.6.0.apk
 
-          echo "APK contents and architecture entries:"
+          echo "Architecture entries:"
           unzip -l output/COLD-LAUNCHER-1.6.0.apk \
             | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' \
             | head -n 30 || true
 
-          echo "APK verification completed."
-
-      - name: Upload COLD LAUNCHER APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: COLD-LAUNCHER-1.6.0
