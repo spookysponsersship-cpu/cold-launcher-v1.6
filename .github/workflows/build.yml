@@ -160,7 +160,9 @@ jobs:
           set -euo pipefail
           install -D app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
           install -D app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
+          install -D app_pojavlauncher/src/main/res/layout/screen_opening_game.xml decoded/res/layout/screen_opening_game.xml
           grep -q 'android:orientation="horizontal"' decoded/res/layout/include_lh_dock.xml
+          test -s decoded/res/layout/screen_opening_game.xml
           echo "Horizontal navigation layouts copied into APK resources"
 
       - name: Change Package ID And App Name
