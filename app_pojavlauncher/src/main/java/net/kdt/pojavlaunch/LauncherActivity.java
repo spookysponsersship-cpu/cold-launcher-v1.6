@@ -432,7 +432,7 @@ public class LauncherActivity extends BaseActivity {
             it.animate().alpha(1f).translationY(0f)
                     .setStartDelay(90L + i * 65L).setDuration(360)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
-                    .withEndAction(() -> { it.setAlpha(1f); it.setTranslationX(0f); })
+                    .withEndAction(() -> { it.setAlpha(1f); it.setTranslationY(0f); })
                     .start();
         }
     }
