@@ -333,7 +333,7 @@ jobs:
               setv(banner,
                    layout_width="0dp" if landscape else "match_parent",
                    layout_height="match_parent" if landscape else "0dp",
-                   layout_weight="1.05" if landscape else "0.82",
+                   layout_weight="2.55" if landscape else "0.82",
                    layout_marginEnd="10dp" if landscape else "0dp",
                    layout_marginBottom="0dp" if landscape else "10dp")
               setv(actions,
@@ -344,7 +344,7 @@ jobs:
 
               # Profile remains the original clickable view; only its visual shell changes.
               setv(profile, layout_width="match_parent", layout_height="0dp",
-                   layout_weight="0.82", layout_marginBottom="10dp",
+                   layout_weight="1.20", layout_marginBottom="10dp",
                    background="@drawable/cl_profile_neon")
               for el in profile.iter():
                   tag = el.tag.split("}")[-1]
@@ -381,10 +381,10 @@ jobs:
               if landscape:
                   # Profile and EDIT use equal card heights; PLAY gets the larger lower slot.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="0.82", layout_marginBottom="10dp",
+                       layout_weight="0.62", layout_marginBottom="10dp",
                        background="@drawable/cl_edit_neon")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="1.18")
+                       layout_weight="0.95")
                   actions.append(profile)
                   actions.append(edit)
                   actions.append(play_box)
