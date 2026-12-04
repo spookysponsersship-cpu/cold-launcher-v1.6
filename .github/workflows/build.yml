@@ -342,7 +342,7 @@ jobs:
                   if child is profile or child is edit or child is play_box:
                       actions.remove(child)
 
-              setv(edit, background="@android:color/transparent")
+              setv(edit, background="@android:color/transparent", foreground="@null", backgroundTint="@null", elevation="0dp")
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
                    background="@drawable/cl_edit_neon", gravity="center")
               for el in edit_inner.iter():
