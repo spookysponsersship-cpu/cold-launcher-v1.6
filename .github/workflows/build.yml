@@ -281,6 +281,26 @@ jobs:
           shape("cl_play_face_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "17dp", "0dp")
           shape("cl_play_edge_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "20dp", "0dp")
 
+          # Subtle diagonal glint overlay inset inside the single EDIT outline.
+          edit_drawable = RES / "drawable" / "cl_edit_neon.xml"
+          edit_drawable.write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <shape android:shape="rectangle">
+                      <corners android:radius="16dp" />
+                      <gradient android:angle="0" android:startColor="#29143A" android:centerColor="#42205A" android:endColor="#21112F" />
+                      <stroke android:width="2dp" android:color="#C86BFF" />
+                  </shape>
+              </item>
+              <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp">
+                  <shape android:shape="rectangle">
+                      <corners android:radius="13dp" />
+                      <gradient android:angle="45" android:startColor="#00FFFFFF" android:centerColor="#38FFFFFF" android:endColor="#00FFFFFF" />
+                  </shape>
+              </item>
+          </layer-list>
+          """, encoding="utf-8")
+
           def find(root, name):
               ids = {"@id/" + name, "@+id/" + name}
               for el in root.iter():
