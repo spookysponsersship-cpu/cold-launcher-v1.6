@@ -66,14 +66,63 @@ jobs:
           if not source.is_dir():
               raise RuntimeError("Launcher source resources folder is missing")
 
+          import xml.etree.ElementTree as ET
+
           copied = 0
+          skipped = 0
           for item in source.iterdir():
               if item.is_dir():
-                  # Source layouts belong to the Gradle app and must not replace
-                  # the compiled layouts inside the decoded release APK.
+                  # Keep the compiled APK layouts; source layouts need a Gradle build.
                   if item.name == "layout" or item.name.startswith("layout-"):
                       print(f"Preserving original APK layouts; skipping source/{item.name}")
                       continue
+
+                  # Source values can duplicate array/string/style resources already
+                  # packaged in the release APK. Merge only unique resource entries.
+                  if item.name == "values" or item.name.startswith("values-"):
+                      dest = target / item.name
+                      dest.mkdir(parents=True, exist_ok=True)
+                      existing = set()
+                      for existing_file in dest.glob("*.xml"):
+                          try:
+                              root = ET.parse(existing_file).getroot()
+                              for node in root:
+                                  name = node.get("name")
+                                  kind = node.get("type") if node.tag == "item" else node.tag
+                                  if name and kind:
+                                      existing.add((kind, name))
+                          except (ET.ParseError, OSError):
+                              continue
+
+                      additions = []
+                      for src_file in item.glob("*.xml"):
+                          try:
+                              root = ET.parse(src_file).getroot()
+                          except (ET.ParseError, OSError):
+                              print(f"Skipping unreadable values file: {src_file}")
+                              skipped += 1
+                              continue
+                          for node in list(root):
+                              name = node.get("name")
+                              kind = node.get("type") if node.tag == "item" else node.tag
+                              if name and kind and (kind, name) in existing:
+                                  skipped += 1
+                                  continue
+                              additions.append(ET.tostring(node, encoding="unicode"))
+                              if name and kind:
+                                  existing.add((kind, name))
+
+                      if additions:
+                          merged = dest / "cl_source_unique_values.xml"
+                          merged.write_text(
+                              '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n'
+                              + "\\n".join(additions)
+                              + "\\n</resources>\\n",
+                              encoding="utf-8"
+                          )
+                          copied += len(additions)
+                      continue
+
                   dest = target / item.name
                   dest.mkdir(parents=True, exist_ok=True)
                   for src_file in item.rglob("*"):
@@ -86,7 +135,7 @@ jobs:
                   shutil.copy2(item, target / item.name)
                   copied += 1
 
-          print(f"Merged {copied} launcher resource files.")
+          print(f"Merged {copied} launcher resource entries; skipped {skipped} duplicates/unreadable entries.")
           PY
 
       # Navigation dock relocation is intentionally deferred to a full source/Gradle build.
