@@ -57,6 +57,9 @@ jobs:
 
       - name: Move Navigation Dock To Bottom Center
         run: |
+          mkdir -p decoded/res/layout
+          cp app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
+          cp app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
           python3 - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
