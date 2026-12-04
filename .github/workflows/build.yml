@@ -334,28 +334,18 @@ jobs:
               except RuntimeError:
                   pass
 
-              # Reparent EDIT and PLAY into a horizontal action row without changing their IDs.
+              # Keep the selected-profile card once. In landscape, place EDIT in the
+              # second full-width card slot and keep PLAY as the large bottom button.
               for child in list(actions):
                   if child is edit or child is play_box:
                       actions.remove(child)
-              bottom = ET.Element("LinearLayout", {
-                  A + "id": "@+id/cl_action_bottom_row",
-                  A + "layout_width": "match_parent",
-                  A + "layout_height": "0dp",
-                  A + "layout_weight": "1.18",
-                  A + "orientation": "horizontal",
-                  A + "gravity": "center_vertical"
-              })
-              setv(edit, layout_width="0dp", layout_height="match_parent",
-                   layout_weight="0.78", layout_marginEnd="9dp",
-                   background="@drawable/cl_edit_neon")
+
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
                    background="@drawable/cl_edit_neon", gravity="center")
               for el in edit_inner.iter():
                   if el.tag.split("}")[-1] == "TextView":
                       setv(el, textColor="#FFD2F3", textStyle="bold")
-              setv(play_box, layout_width="0dp", layout_height="match_parent",
-                   layout_weight="1.55")
+
               setv(play, layout_width="match_parent", layout_height="match_parent",
                    background="@drawable/cl_play_neon", elevation="8dp")
               setv(play_face, background="@drawable/cl_play_face_neon")
@@ -364,10 +354,36 @@ jobs:
               for el in play.iter():
                   if el.tag.split("}")[-1] == "TextView":
                       setv(el, textColor="#FFFFFF", textStyle="bold")
-              bottom.append(edit)
-              bottom.append(play_box)
-              actions.append(profile)
-              actions.append(bottom)
+
+              if landscape:
+                  # Profile and EDIT use equal card heights; PLAY gets the larger lower slot.
+                  setv(edit, layout_width="match_parent", layout_height="0dp",
+                       layout_weight="0.82", layout_marginBottom="10dp",
+                       background="@drawable/cl_edit_neon")
+                  setv(play_box, layout_width="match_parent", layout_height="0dp",
+                       layout_weight="1.18")
+                  actions.append(profile)
+                  actions.append(edit)
+                  actions.append(play_box)
+              else:
+                  # Keep the existing portrait side-by-side EDIT and PLAY arrangement.
+                  bottom = ET.Element("LinearLayout", {
+                      A + "id": "@+id/cl_action_bottom_row",
+                      A + "layout_width": "match_parent",
+                      A + "layout_height": "0dp",
+                      A + "layout_weight": "1.18",
+                      A + "orientation": "horizontal",
+                      A + "gravity": "center_vertical"
+                  })
+                  setv(edit, layout_width="0dp", layout_height="match_parent",
+                       layout_weight="0.78", layout_marginEnd="9dp",
+                       background="@drawable/cl_edit_neon")
+                  setv(play_box, layout_width="0dp", layout_height="match_parent",
+                       layout_weight="1.55")
+                  bottom.append(edit)
+                  bottom.append(play_box)
+                  actions.append(profile)
+                  actions.append(bottom)
               setv(cards, visibility="gone")
 
               dst.parent.mkdir(parents=True, exist_ok=True)
