@@ -55,6 +55,73 @@ jobs:
         run: |
           java -jar apktool.jar d -f original.apk -o decoded
 
+      - name: Move Navigation Dock To Bottom Center
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          A = "{http://schemas.android.com/apk/res/android}"
+          APP = "{http://schemas.android.com/apk/res-auto}"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+
+          dock_path = Path("decoded/res/layout/include_lh_dock.xml")
+          activity_path = Path("decoded/res/layout/activity_pojav_launcher.xml")
+          for p in (dock_path, activity_path):
+              if not p.exists():
+                  raise RuntimeError("Required navigation layout missing: " + str(p))
+
+          dock_tree = ET.parse(dock_path)
+          dock = dock_tree.getroot()
+          dock.set(A + "layout_width", "wrap_content")
+          dock.set(A + "layout_height", "68dp")
+          dock.set(A + "orientation", "horizontal")
+          dock.set(A + "gravity", "center")
+          dock.set(A + "paddingStart", "10dp")
+          dock.set(A + "paddingEnd", "10dp")
+          dock.set(A + "paddingTop", "6dp")
+          dock.set(A + "paddingBottom", "6dp")
+          dock.attrib.pop(A + "paddingVertical", None)
+          dock.attrib.pop(A + "layout_marginStart", None)
+
+          nav_items = [child for child in list(dock) if child.tag.split("}")[-1] == "FrameLayout"]
+          if len(nav_items) != 5:
+              raise RuntimeError(f"Expected 5 existing functional navigation items, found {len(nav_items)}")
+          for index, item in enumerate(nav_items):
+              item.set(A + "layout_width", "48dp")
+              item.set(A + "layout_height", "48dp")
+              item.attrib.pop(A + "layout_marginTop", None)
+              item.set(A + "layout_marginStart", "0dp" if index == 0 else "8dp")
+
+          dock_tree.write(dock_path, encoding="utf-8", xml_declaration=True)
+
+          activity_tree = ET.parse(activity_path)
+          root = activity_tree.getroot()
+          def by_id(view_id):
+              for node in root.iter():
+                  if node.get(A + "id") in (f"@+id/{view_id}", f"@id/{view_id}"):
+                      return node
+              raise RuntimeError("Missing view: " + view_id)
+
+          dock_include = by_id("lh_dock")
+          dock_include.set(A + "layout_width", "wrap_content")
+          dock_include.set(A + "layout_height", "68dp")
+          dock_include.set(APP + "layout_constraintBottom_toBottomOf", "parent")
+          dock_include.set(APP + "layout_constraintStart_toStartOf", "parent")
+          dock_include.set(APP + "layout_constraintEnd_toEndOf", "parent")
+          dock_include.attrib.pop(APP + "layout_constraintTop_toBottomOf", None)
+          dock_include.attrib.pop(A + "layout_marginStart", None)
+
+          content = by_id("container_fragment")
+          content.set(APP + "layout_constraintStart_toStartOf", "parent")
+          content.set(APP + "layout_constraintEnd_toEndOf", "parent")
+          content.set(APP + "layout_constraintBottom_toTopOf", "@id/lh_dock")
+
+          activity_tree.write(activity_path, encoding="utf-8", xml_declaration=True)
+          print("Navigation dock moved to bottom-center; existing 5 click targets and actions retained.")
+          PY
+
       - name: Change Package ID And App Name
         run: |
           python3 - <<'PY'
