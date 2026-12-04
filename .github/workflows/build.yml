@@ -264,20 +264,22 @@ jobs:
           def shape(name, start, center, end, stroke, radius, stroke_width="2dp"):
               p = RES / "drawable" / (name + ".xml")
               p.parent.mkdir(parents=True, exist_ok=True)
+              stroke_xml = "" if stroke_width == "0dp" else f'<stroke android:width="{stroke_width}" android:color="{stroke}" />'
               xml = f"""<?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
               <corners android:radius="{radius}" />
               <gradient android:angle="0" android:startColor="{start}" android:centerColor="{center}" android:endColor="{end}" android:type="linear" />
-              <stroke android:width="{stroke_width}" android:color="{stroke}" />
+              {stroke_xml}
           </shape>
           """
               p.write_text(xml, encoding="utf-8")
 
-          shape("cl_profile_neon", "#21132F", "#29143B", "#171020", "#FF65D8", "18dp")
-          shape("cl_edit_neon", "#24102F", "#35143F", "#1D102B", "#FF73DB", "16dp")
-          shape("cl_play_neon", "#8B35FF", "#D52DBD", "#FF438F", "#FFC0F0", "20dp", "2.5dp")
-          shape("cl_play_face_neon", "#A43DFF", "#E02FBD", "#FF579D", "#FFFFFf", "17dp", "1dp")
-          shape("cl_play_edge_neon", "#FFB5E9", "#FF79D7", "#F44AAE", "#FFFFFf", "20dp", "1dp")
+          # One visible outline per control: clean violet shell, no nested double borders.
+          shape("cl_profile_neon", "#21152D", "#281638", "#17101F", "#C86BFF", "18dp", "2dp")
+          shape("cl_edit_neon", "#29143A", "#351849", "#21112F", "#C86BFF", "16dp", "2dp")
+          shape("cl_play_neon", "#8138D8", "#A63CE0", "#7130C5", "#E9B7FF", "20dp", "2.5dp")
+          shape("cl_play_face_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "17dp", "0dp")
+          shape("cl_play_edge_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "20dp", "0dp")
 
           def find(root, name):
               ids = {"@id/" + name, "@+id/" + name}
@@ -340,6 +342,7 @@ jobs:
                   if child is profile or child is edit or child is play_box:
                       actions.remove(child)
 
+              setv(edit, background="@android:color/transparent")
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
                    background="@drawable/cl_edit_neon", gravity="center")
               for el in edit_inner.iter():
