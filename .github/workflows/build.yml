@@ -248,109 +248,148 @@ jobs:
           PY
 
 
-      - name: Redesign Home UI And Reposition Controls
+      - name: Redesign Home Buttons With Neon Shapes And New Layout
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          import shutil
           import xml.etree.ElementTree as ET
 
-          ANDROID = "{http://schemas.android.com/apk/res/android}"
-          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          A = "{http://schemas.android.com/apk/res/android}"
+          URI = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", URI)
           ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
           ET.register_namespace("tools", "http://schemas.android.com/tools")
+          RES = Path("decoded/res")
 
-          BASE = Path("decoded/res")
+          def shape(name, start, center, end, stroke, radius, stroke_width="2dp"):
+              p = RES / "drawable" / (name + ".xml")
+              p.parent.mkdir(parents=True, exist_ok=True)
+              xml = f"""<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <corners android:radius="{radius}" />
+              <gradient android:angle="0" android:startColor="{start}" android:centerColor="{center}" android:endColor="{end}" android:type="linear" />
+              <stroke android:width="{stroke_width}" android:color="{stroke}" />
+          </shape>
+          """
+              p.write_text(xml, encoding="utf-8")
 
-          def find_id(root, name):
-              wanted = {"@id/" + name, "@+id/" + name}
-              for node in root.iter():
-                  if node.get(ANDROID + "id") in wanted:
-                      return node
-              raise RuntimeError("Required UI view missing: " + name)
+          shape("cl_profile_neon", "#21132F", "#29143B", "#171020", "#FF65D8", "18dp")
+          shape("cl_edit_neon", "#24102F", "#35143F", "#1D102B", "#FF73DB", "16dp")
+          shape("cl_play_neon", "#8B35FF", "#D52DBD", "#FF438F", "#FFC0F0", "20dp", "2.5dp")
+          shape("cl_play_face_neon", "#A43DFF", "#E02FBD", "#FF579D", "#FFFFFf", "17dp", "1dp")
+          shape("cl_play_edge_neon", "#FFB5E9", "#FF79D7", "#F44AAE", "#FFFFFf", "20dp", "1dp")
 
-          def setv(node, **attrs):
-              for key, value in attrs.items():
-                  node.set(ANDROID + key, str(value))
+          def find(root, name):
+              ids = {"@id/" + name, "@+id/" + name}
+              for el in root.iter():
+                  if el.get(A + "id") in ids:
+                      return el
+              raise RuntimeError("Missing expected view id: " + name)
 
-          def patch_layout(source, destination, landscape):
-              tree = ET.parse(source)
+          def setv(el, **attrs):
+              for k, v in attrs.items():
+                  el.set(A + k, str(v))
+
+          def patch(src, dst, landscape=False):
+              tree = ET.parse(src)
               root = tree.getroot()
+              home = find(root, "home_root")
+              banner = find(root, "home_banner_frame")
+              actions = find(root, "home_action_row")
+              profile = find(root, "home_profile_card")
+              edit = find(root, "home_edit_card")
+              edit_inner = find(root, "edit_profile_button")
+              play_box = find(root, "home_play_container")
+              play = find(root, "play_button")
+              play_face = find(root, "home_play_face")
+              play_edge = find(root, "home_play_edge")
+              play_texture = find(root, "home_play_texture")
+              cards = find(root, "home_cards_row")
 
-              home = find_id(root, "home_root")
-              banner = find_id(root, "home_banner_frame")
-              actions = find_id(root, "home_action_row")
-              profile = find_id(root, "home_profile_card")
-              edit_card = find_id(root, "home_edit_card")
-              edit_button = find_id(root, "edit_profile_button")
-              play_container = find_id(root, "home_play_container")
-              play_button = find_id(root, "play_button")
-              play_face = find_id(root, "home_play_face")
-              play_edge = find_id(root, "home_play_edge")
-              play_texture = find_id(root, "home_play_texture")
-              play_title = find_id(root, "home_play_title")
-              profile_name = find_id(root, "home_profile_name")
-              profile_detail = find_id(root, "home_profile_detail")
-              cards = find_id(root, "home_cards_row")
-
-              setv(home, background="#100817", padding="8dp",
+              setv(home, background="#100817", padding="10dp",
                    orientation="horizontal" if landscape else "vertical")
               setv(banner,
                    layout_width="0dp" if landscape else "match_parent",
                    layout_height="match_parent" if landscape else "0dp",
-                   layout_weight="1.15" if landscape else "1.0",
+                   layout_weight="1.05" if landscape else "0.82",
                    layout_marginEnd="10dp" if landscape else "0dp",
-                   layout_marginBottom="0dp" if landscape else "8dp",
-                   background="#160D20")
-
+                   layout_marginBottom="0dp" if landscape else "10dp")
               setv(actions,
                    layout_width="0dp" if landscape else "match_parent",
                    layout_height="match_parent" if landscape else "0dp",
-                   layout_weight="0.85" if landscape else "1.0",
-                   orientation="vertical",
-                   padding="4dp")
+                   layout_weight="0.95" if landscape else "1.18",
+                   orientation="vertical", padding="4dp")
 
+              # Profile remains the original clickable view; only its visual shell changes.
               setv(profile, layout_width="match_parent", layout_height="0dp",
-                   layout_weight="1.0", layout_marginBottom="8dp",
-                   background="#24152F")
-              setv(edit_card, layout_width="match_parent", layout_height="44dp",
-                   layout_weight="0", layout_marginBottom="8dp",
-                   background="#392044")
-              setv(edit_button, background="#3A204B")
-              setv(play_container, layout_width="match_parent",
-                   layout_height="0dp", layout_weight="1.2")
-              setv(play_button, background="#D83F96")
-              setv(play_face, background="#E94FA6")
-              setv(play_edge, background="#FF9BD0")
-              setv(play_texture, alpha="0.12")
-              setv(play_title, textColor="#FFFFFF", textSize="18sp")
-              setv(profile_name, textColor="#FFFFFF")
-              setv(profile_detail, textColor="#DCC6E3")
+                   layout_weight="0.82", layout_marginBottom="10dp",
+                   background="@drawable/cl_profile_neon")
+              for el in profile.iter():
+                  tag = el.tag.split("}")[-1]
+                  if tag == "TextView":
+                      setv(el, textColor="#FFFFFF")
+              try:
+                  detail = find(root, "home_profile_detail")
+                  setv(detail, textColor="#E8C8F5")
+              except RuntimeError:
+                  pass
+
+              # Reparent EDIT and PLAY into a horizontal action row without changing their IDs.
+              for child in list(actions):
+                  if child is edit or child is play_box:
+                      actions.remove(child)
+              bottom = ET.Element("LinearLayout", {
+                  A + "id": "@+id/cl_action_bottom_row",
+                  A + "layout_width": "match_parent",
+                  A + "layout_height": "0dp",
+                  A + "layout_weight": "1.18",
+                  A + "orientation": "horizontal",
+                  A + "gravity": "center_vertical"
+              })
+              setv(edit, layout_width="0dp", layout_height="match_parent",
+                   layout_weight="0.78", layout_marginEnd="9dp",
+                   background="@drawable/cl_edit_neon")
+              setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
+                   background="@drawable/cl_edit_neon", gravity="center")
+              for el in edit_inner.iter():
+                  if el.tag.split("}")[-1] == "TextView":
+                      setv(el, textColor="#FFD2F3", textStyle="bold")
+              setv(play_box, layout_width="0dp", layout_height="match_parent",
+                   layout_weight="1.55")
+              setv(play, layout_width="match_parent", layout_height="match_parent",
+                   background="@drawable/cl_play_neon", elevation="8dp")
+              setv(play_face, background="@drawable/cl_play_face_neon")
+              setv(play_edge, background="@drawable/cl_play_edge_neon")
+              setv(play_texture, visibility="gone")
+              for el in play.iter():
+                  if el.tag.split("}")[-1] == "TextView":
+                      setv(el, textColor="#FFFFFF", textStyle="bold")
+              bottom.append(edit)
+              bottom.append(play_box)
+              actions.append(profile)
+              actions.append(bottom)
               setv(cards, visibility="gone")
 
-              destination.parent.mkdir(parents=True, exist_ok=True)
-              tree.write(destination, encoding="utf-8", xml_declaration=True)
-              check = ET.parse(destination).getroot()
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              tree.write(dst, encoding="utf-8", xml_declaration=True)
+              # Validate the important original IDs still exist after reparenting.
+              check = ET.parse(dst).getroot()
               for required in ("home_profile_card", "edit_profile_button",
-                               "play_button", "home_play_title"):
-                  find_id(check, required)
-              print(("LANDSCAPE" if landscape else "PORTRAIT") + " UI written:", destination)
+                               "play_button", "home_play_title", "home_action_row"):
+                  find(check, required)
+              print("Patched and validated:", dst)
 
-          # Keep both existing portrait resource variants.
           for rel in ("layout/fragment_right_pane_home.xml",
                       "layout-v22/fragment_right_pane_home.xml"):
-              p = BASE / rel
-              if not p.exists():
-                  raise RuntimeError("Missing base layout: " + str(p))
-              patch_layout(p, p, False)
+              src = RES / rel
+              if not src.exists():
+                  raise RuntimeError("Required layout missing: " + str(src))
+              patch(src, src, False)
 
-          # Add landscape-specific variants so wide screens get the requested
-          # left-side artwork and right-side profile / edit / PLAY stack.
-          base = BASE / "layout/fragment_right_pane_home.xml"
-          patch_layout(base, BASE / "layout-land/fragment_right_pane_home.xml", True)
-          patch_layout(base, BASE / "layout-land-v22/fragment_right_pane_home.xml", True)
-
-          print("UI patch complete. Existing view IDs and click targets were retained.")
+          base = RES / "layout/fragment_right_pane_home.xml"
+          patch(base, RES / "layout-land/fragment_right_pane_home.xml", True)
+          patch(base, RES / "layout-land-v22/fragment_right_pane_home.xml", True)
+          print("Neon button redesign complete; original click-target IDs retained.")
           PY
 
       - name: Rebuild APK
