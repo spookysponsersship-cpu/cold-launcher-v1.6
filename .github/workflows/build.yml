@@ -115,9 +115,9 @@ jobs:
                       if additions:
                           merged = dest / "cl_source_unique_values.xml"
                           merged.write_text(
-                              '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n'
-                              + "\\n".join(additions)
-                              + "\\n</resources>\\n",
+                              '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+                              + "\n".join(additions)
+                              + "\n</resources>\n",
                               encoding="utf-8"
                           )
                           copied += len(additions)
