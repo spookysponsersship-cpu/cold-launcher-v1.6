@@ -337,7 +337,7 @@ jobs:
               # Keep the selected-profile card once. In landscape, place EDIT in the
               # second full-width card slot and keep PLAY as the large bottom button.
               for child in list(actions):
-                  if child is edit or child is play_box:
+                  if child is profile or child is edit or child is play_box:
                       actions.remove(child)
 
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
