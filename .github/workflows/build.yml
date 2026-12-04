@@ -55,6 +55,35 @@ jobs:
         run: |
           java -jar apktool.jar d -f original.apk -o decoded
 
+      - name: Merge Launcher Source Resources
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import shutil
+
+          source = Path("app_pojavlauncher/src/main/res")
+          target = Path("decoded/res")
+          if not source.is_dir():
+              raise RuntimeError("Launcher source resources folder is missing")
+
+          copied = 0
+          for item in source.iterdir():
+              if item.is_dir():
+                  dest = target / item.name
+                  dest.mkdir(parents=True, exist_ok=True)
+                  for src_file in item.rglob("*"):
+                      if src_file.is_file():
+                          out = dest / src_file.relative_to(item)
+                          out.parent.mkdir(parents=True, exist_ok=True)
+                          shutil.copy2(src_file, out)
+                          copied += 1
+              elif item.is_file():
+                  shutil.copy2(item, target / item.name)
+                  copied += 1
+
+          print(f"Merged {copied} launcher resource files.")
+          PY
+
       - name: Move Navigation Dock To Bottom Center
         run: |
           mkdir -p decoded/res/layout
