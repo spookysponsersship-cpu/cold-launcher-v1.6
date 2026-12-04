@@ -52,7 +52,7 @@
         android:id="@+id/lh_nav_controls"
         android:layout_width="@dimen/lh_dock_icon"
         android:layout_height="@dimen/lh_dock_icon"
-        android:layout_marginTop="@dimen/lh_dock_gap"
+        android:layout_marginStart="@dimen/lh_dock_gap"
         android:background="@drawable/bg_hd_sidebar_item"
         android:clickable="true"
         android:focusable="true">
