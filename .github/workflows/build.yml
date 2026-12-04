@@ -379,17 +379,25 @@ jobs:
                   find(check, required)
               print("Patched and validated:", dst)
 
-          for rel in ("layout/fragment_right_pane_home.xml",
-                      "layout-v22/fragment_right_pane_home.xml"):
-              src = RES / rel
-              if not src.exists():
-                  raise RuntimeError("Required layout missing: " + str(src))
-              patch(src, src, False)
-
+          # Save the untouched portrait source before patching either portrait variant.
           base = RES / "layout/fragment_right_pane_home.xml"
-          patch(base, RES / "layout-land/fragment_right_pane_home.xml", True)
-          patch(base, RES / "layout-land-v22/fragment_right_pane_home.xml", True)
-          print("Neon button redesign complete; original click-target IDs retained.")
+          v22 = RES / "layout-v22/fragment_right_pane_home.xml"
+          if not base.exists():
+              raise RuntimeError("Required layout missing: " + str(base))
+          if not v22.exists():
+              raise RuntimeError("Required layout missing: " + str(v22))
+
+          pristine = Path("/tmp/cl_fragment_right_pane_home_original.xml")
+          pristine.write_bytes(base.read_bytes())
+
+          # Generate landscape variants from the untouched source, not redesigned XML.
+          patch(pristine, RES / "layout-land/fragment_right_pane_home.xml", True)
+          patch(pristine, RES / "layout-land-v22/fragment_right_pane_home.xml", True)
+
+          # Patch each portrait variant independently and exactly once.
+          patch(base, base, False)
+          patch(v22, v22, False)
+          print("Neon button redesign complete; landscape uses pristine source and original click-target IDs are retained.")
           PY
 
       - name: Rebuild APK
