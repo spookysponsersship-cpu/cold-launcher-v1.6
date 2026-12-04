@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ═══ SHARED LEFT NAVIGATION DOCK — included by the launcher activity so it
+<!-- ═══ SHARED BOTTOM NAVIGATION DOCK — included by the launcher activity so it
      stays persistent (and correctly highlighted) across every page. ═══ -->
-    <!-- ═══ LEFT DOCK (edge-aligned, vertically centered) ═══ -->
+    <!-- ═══ BOTTOM DOCK (centered, horizontal) ═══ -->
     <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
         xmlns:app="http://schemas.android.com/apk/res-auto"
         android:id="@+id/lh_dock"
-        android:layout_width="@dimen/lh_dock_width"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:gravity="center_horizontal"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:background="@drawable/bg_lh_glass"
-        android:paddingVertical="@dimen/lh_dock_pad_v"
-        android:layout_marginStart="10dp">
+        android:paddingVertical="7dp"
+        android:paddingHorizontal="8dp"
+        android:layout_marginBottom="12dp"
+        >
 
         <FrameLayout
         android:id="@+id/lh_nav_home"
@@ -33,7 +35,7 @@
         android:id="@+id/lh_nav_cursor"
         android:layout_width="@dimen/lh_dock_icon"
         android:layout_height="@dimen/lh_dock_icon"
-        android:layout_marginTop="@dimen/lh_dock_gap"
+        android:layout_marginStart="@dimen/lh_dock_gap"
         android:background="@drawable/bg_hd_sidebar_item"
         android:clickable="true"
         android:focusable="true">
