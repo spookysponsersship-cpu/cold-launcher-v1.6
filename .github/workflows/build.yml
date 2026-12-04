@@ -128,8 +128,14 @@ jobs:
                   for src_file in item.rglob("*"):
                       if src_file.is_file():
                           out = dest / src_file.relative_to(item)
-                          if out.exists():
-                              # Preserve the original APK resource when names collide.
+                          # Android resource identity uses folder + filename stem,
+                          # so foo.png and foo.xml collide even when paths differ.
+                          sibling_stem_exists = any(
+                              candidate.stem == src_file.stem
+                              for candidate in out.parent.glob(src_file.stem + ".*")
+                          ) if out.parent.exists() else False
+                          if out.exists() or sibling_stem_exists:
+                              # Preserve the original APK resource across extensions too.
                               skipped += 1
                               continue
                           out.parent.mkdir(parents=True, exist_ok=True)
