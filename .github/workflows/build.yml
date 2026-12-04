@@ -155,6 +155,14 @@ jobs:
       # Navigation dock relocation is intentionally deferred to a full source/Gradle build.
       # Copying source-only layouts into the decoded release APK does not compile its Java handlers.
 
+      - name: Apply horizontal navigation layouts
+        run: |
+          set -euo pipefail
+          install -D app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
+          install -D app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
+          grep -q 'android:orientation="horizontal"' decoded/res/layout/include_lh_dock.xml
+          echo "Horizontal navigation layouts copied into APK resources"
+
       - name: Change Package ID And App Name
         run: |
           python3 - <<'PY'
