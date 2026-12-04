@@ -420,16 +420,16 @@ public class LauncherActivity extends BaseActivity {
         if (mDockEntrancePlayed) return;
         mDockEntrancePlayed = true;
         if (!net.kdt.pojavlaunch.utils.animation.MotionSpeed.isEnabled()) {
-            for (View it : items) { if (it != null) { it.setAlpha(1f); it.setTranslationX(0f); } }
+            for (View it : items) { if (it != null) { it.setAlpha(1f); it.setTranslationY(0f); } }
             return;
         }
-        float dx = 26f * getResources().getDisplayMetrics().density;
+        float dy = 20f * getResources().getDisplayMetrics().density;
         for (int i = 0; i < items.length; i++) {
             final View it = items[i];
             if (it == null) continue;
             it.setAlpha(0f);
-            it.setTranslationX(-dx);
-            it.animate().alpha(1f).translationX(0f)
+            it.setTranslationY(dy);
+            it.animate().alpha(1f).translationY(0f)
                     .setStartDelay(90L + i * 65L).setDuration(360)
                     .setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f))
                     .withEndAction(() -> { it.setAlpha(1f); it.setTranslationX(0f); })
