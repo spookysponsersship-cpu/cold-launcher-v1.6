@@ -2,6 +2,9 @@ name: Build COLD LAUNCHER 1.6.0 - Source Build
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - cold-launcher-neon-home
 
 permissions:
   contents: read
