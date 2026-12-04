@@ -69,6 +69,11 @@ jobs:
           copied = 0
           for item in source.iterdir():
               if item.is_dir():
+                  # Source layouts belong to the Gradle app and must not replace
+                  # the compiled layouts inside the decoded release APK.
+                  if item.name == "layout" or item.name.startswith("layout-"):
+                      print(f"Preserving original APK layouts; skipping source/{item.name}")
+                      continue
                   dest = target / item.name
                   dest.mkdir(parents=True, exist_ok=True)
                   for src_file in item.rglob("*"):
