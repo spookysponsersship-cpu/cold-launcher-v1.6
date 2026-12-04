@@ -84,75 +84,8 @@ jobs:
           print(f"Merged {copied} launcher resource files.")
           PY
 
-      - name: Move Navigation Dock To Bottom Center
-        run: |
-          mkdir -p decoded/res/layout
-          cp app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
-          cp app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
-          python3 - <<'PY'
-          from pathlib import Path
-          import xml.etree.ElementTree as ET
-
-          A = "{http://schemas.android.com/apk/res/android}"
-          APP = "{http://schemas.android.com/apk/res-auto}"
-          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
-          ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
-
-          dock_path = Path("decoded/res/layout/include_lh_dock.xml")
-          activity_path = Path("decoded/res/layout/activity_pojav_launcher.xml")
-          for p in (dock_path, activity_path):
-              if not p.exists():
-                  raise RuntimeError("Required navigation layout missing: " + str(p))
-
-          dock_tree = ET.parse(dock_path)
-          dock = dock_tree.getroot()
-          dock.set(A + "layout_width", "wrap_content")
-          dock.set(A + "layout_height", "68dp")
-          dock.set(A + "orientation", "horizontal")
-          dock.set(A + "gravity", "center")
-          dock.set(A + "paddingStart", "10dp")
-          dock.set(A + "paddingEnd", "10dp")
-          dock.set(A + "paddingTop", "6dp")
-          dock.set(A + "paddingBottom", "6dp")
-          dock.attrib.pop(A + "paddingVertical", None)
-          dock.attrib.pop(A + "layout_marginStart", None)
-
-          nav_items = [child for child in list(dock) if child.tag.split("}")[-1] == "FrameLayout"]
-          if len(nav_items) != 5:
-              raise RuntimeError(f"Expected 5 existing functional navigation items, found {len(nav_items)}")
-          for index, item in enumerate(nav_items):
-              item.set(A + "layout_width", "48dp")
-              item.set(A + "layout_height", "48dp")
-              item.attrib.pop(A + "layout_marginTop", None)
-              item.set(A + "layout_marginStart", "0dp" if index == 0 else "8dp")
-
-          dock_tree.write(dock_path, encoding="utf-8", xml_declaration=True)
-
-          activity_tree = ET.parse(activity_path)
-          root = activity_tree.getroot()
-          def by_id(view_id):
-              for node in root.iter():
-                  if node.get(A + "id") in (f"@+id/{view_id}", f"@id/{view_id}"):
-                      return node
-              raise RuntimeError("Missing view: " + view_id)
-
-          dock_include = by_id("lh_dock")
-          dock_include.set(A + "layout_width", "wrap_content")
-          dock_include.set(A + "layout_height", "68dp")
-          dock_include.set(APP + "layout_constraintBottom_toBottomOf", "parent")
-          dock_include.set(APP + "layout_constraintStart_toStartOf", "parent")
-          dock_include.set(APP + "layout_constraintEnd_toEndOf", "parent")
-          dock_include.attrib.pop(APP + "layout_constraintTop_toBottomOf", None)
-          dock_include.attrib.pop(A + "layout_marginStart", None)
-
-          content = by_id("container_fragment")
-          content.set(APP + "layout_constraintStart_toStartOf", "parent")
-          content.set(APP + "layout_constraintEnd_toEndOf", "parent")
-          content.set(APP + "layout_constraintBottom_toTopOf", "@id/lh_dock")
-
-          activity_tree.write(activity_path, encoding="utf-8", xml_declaration=True)
-          print("Navigation dock moved to bottom-center; existing 5 click targets and actions retained.")
-          PY
+      # Navigation dock relocation is intentionally deferred to a full source/Gradle build.
+      # Copying source-only layouts into the decoded release APK does not compile its Java handlers.
 
       - name: Change Package ID And App Name
         run: |
@@ -425,7 +358,11 @@ jobs:
               play_face = find(root, "home_play_face")
               play_edge = find(root, "home_play_edge")
               play_texture = find(root, "home_play_texture")
-              cards = find(root, "home_cards_row")
+              cards = None
+              try:
+                  cards = find(root, "home_cards_row")
+              except RuntimeError:
+                  print("Optional home_cards_row absent in this layout; continuing.")
 
               setv(home, background="#100817", padding="10dp",
                    orientation="horizontal" if landscape else "vertical")
@@ -506,7 +443,8 @@ jobs:
                   bottom.append(play_box)
                   actions.append(profile)
                   actions.append(bottom)
-              setv(cards, visibility="gone")
+              if cards is not None:
+                  setv(cards, visibility="gone")
 
               dst.parent.mkdir(parents=True, exist_ok=True)
               tree.write(dst, encoding="utf-8", xml_declaration=True)
