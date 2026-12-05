@@ -212,12 +212,9 @@ jobs:
               scroll.set(A + "layout_height", "wrap_content")
               scroll.attrib.pop(A + "layout_weight", None)
               scroll.set(A + "fillViewport", "false")
-                  scroll.set(A + "layout_gravity", "center")
+              scroll.set(A + "layout_gravity", "center")
               scroll.set(A + "overScrollMode", "never")
 
-              for node in scroll.iter():
-                  if node.tag.split("}")[-1] == "LinearLayout" and node is not items.getparent if False else False:
-                      pass
 
               # The wrapper and button row become horizontal; preserve every button/action ID.
               wrapper = next((x for x in scroll.iter() if x is not items and x.tag.split("}")[-1] == "LinearLayout"), None)
