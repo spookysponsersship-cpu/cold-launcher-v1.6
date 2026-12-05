@@ -152,6 +152,61 @@ jobs:
           print(f"Merged {copied} launcher resource entries; skipped {skipped} duplicates/unreadable entries.")
           PY
 
+      - name: Patch CL header logo and disable dock focus overlay
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          res = Path("decoded/res")
+          logo_ref = "@drawable/cl_brand_logo"
+          hits = 0
+          for xml in res.glob("layout*/**/*.xml"):
+              data = xml.read_text(encoding="utf-8")
+              pattern = r'<([A-Za-z0-9_$.]*CsBlockLogoView)(?=[\\s>])'
+              updated, count = re.subn(pattern, '<ImageView', data)
+              if count:
+                  updated = re.sub(r'(<ImageView\\b[^>]*?)\\s+android:src="[^"]*"',
+                                   r'\\1', updated)
+                  updated = re.sub(r'(<ImageView\\b)',
+                                   r'\\1 android:src="@drawable/cl_brand_logo" android:scaleType="fitCenter" android:contentDescription="COLD LAUNCHER"',
+                                   updated, count)
+                  xml.write_text(updated, encoding="utf-8")
+                  hits += count
+                  print("CL header logo view patched:", xml)
+          if hits == 0:
+              print("No custom header logo view found in decoded layouts; header patch skipped.")
+
+          nav_ids = {"nav_home", "mod_store_button", "open_files_button",
+                     "nav_multiplayer", "nav_skins", "nav_playtime",
+                     "nav_controls", "nav_logs"}
+          for xml in res.glob("layout*/**/*.xml"):
+              data = xml.read_text(encoding="utf-8")
+              changed = False
+              for name in nav_ids:
+                  token = 'android:id="@id/' + name + '"'
+                  token2 = 'android:id="@+id/' + name + '"'
+                  for token_id in (token, token2):
+                      pos = data.find(token_id)
+                      if pos >= 0:
+                          end = data.find(">", pos)
+                          tag = data.rfind("<", 0, pos)
+                          part = data[tag:end]
+                          for attr, value in (
+                              ("android:focusable", "false"),
+                              ("android:focusableInTouchMode", "false"),
+                              ("android:defaultFocusHighlightEnabled", "false"),
+                              ("android:foreground", "@null")
+                          ):
+                              if attr not in part:
+                                  data = data[:end] + " " + attr + '="' + value + '"' + data[end:]
+                                  end += len(attr) + len(value) + 4
+                          changed = True
+              if changed:
+                  xml.write_text(data, encoding="utf-8")
+          print("Dock focus-highlight suppression applied.")
+          PY
+
       - name: Replace old launcher logos and app icons with uploaded CL logo
         run: |
           python3 -m pip install --quiet Pillow
