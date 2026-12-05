@@ -161,6 +161,19 @@ jobs:
           install -D app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
           install -D app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
           install -D app_pojavlauncher/src/main/res/layout-land/activity_pojav_launcher.xml decoded/res/layout-land/activity_pojav_launcher.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("decoded/res")
+          portrait = Path("app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml")
+          landscape = Path("app_pojavlauncher/src/main/res/layout-land/activity_pojav_launcher.xml")
+          targets = sorted(root.glob("layout*/activity_pojav_launcher.xml"))
+          if not targets:
+              raise SystemExit("No decoded activity_pojav_launcher.xml variants found")
+          for target in targets:
+              source = landscape if "land" in target.parent.name else portrait
+              target.write_bytes(source.read_bytes())
+              print(f"Applied {source} -> {target}")
+          PY
           install -D app_pojavlauncher/src/main/res/layout/screen_opening_game.xml decoded/res/layout/screen_opening_game.xml
           grep -q 'android:orientation="horizontal"' decoded/res/layout/include_lh_dock.xml
           test -s decoded/res/layout/screen_opening_game.xml
