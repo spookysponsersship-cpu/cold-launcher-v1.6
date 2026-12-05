@@ -441,6 +441,9 @@ jobs:
 
           root.set("package", new)
           app.set(a + "label", "COLD LAUNCHER")
+          app.set(a + "icon", "@mipmap/ic_launcher")
+          app.set(a + "roundIcon", "@mipmap/ic_launcher_round")
+          app.set(a + "logo", "@mipmap/ic_launcher")
 
           tree.write(p, encoding="utf-8", xml_declaration=True)
 
