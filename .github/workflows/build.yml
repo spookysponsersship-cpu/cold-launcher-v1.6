@@ -152,32 +152,109 @@ jobs:
           print(f"Merged {copied} launcher resource entries; skipped {skipped} duplicates/unreadable entries.")
           PY
 
-      # Navigation dock relocation is intentionally deferred to a full source/Gradle build.
-      # Copying source-only layouts into the decoded release APK does not compile its Java handlers.
-
-      - name: Apply horizontal navigation layouts
+      - name: Move actual CS navigation rail to bottom horizontal dock
         run: |
-          set -euo pipefail
-          install -D app_pojavlauncher/src/main/res/layout/include_lh_dock.xml decoded/res/layout/include_lh_dock.xml
-          install -D app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml decoded/res/layout/activity_pojav_launcher.xml
-          install -D app_pojavlauncher/src/main/res/layout-land/activity_pojav_launcher.xml decoded/res/layout-land/activity_pojav_launcher.xml
           python3 - <<'PY'
           from pathlib import Path
-          root = Path("decoded/res")
-          portrait = Path("app_pojavlauncher/src/main/res/layout/activity_pojav_launcher.xml")
-          landscape = Path("app_pojavlauncher/src/main/res/layout-land/activity_pojav_launcher.xml")
-          targets = sorted(root.glob("layout*/activity_pojav_launcher.xml"))
+          import xml.etree.ElementTree as ET
+
+          A = "{http://schemas.android.com/apk/res/android}"
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+
+          targets = sorted(Path("decoded/res").glob("layout*/activity_cs_ui.xml"))
           if not targets:
-              raise SystemExit("No decoded activity_pojav_launcher.xml variants found")
-          for target in targets:
-              source = landscape if "land" in target.parent.name else portrait
-              target.write_bytes(source.read_bytes())
-              print(f"Applied {source} -> {target}")
+              raise SystemExit("Original APK activity_cs_ui.xml was not found")
+
+          def get(root, name):
+              wanted = {"@id/" + name, "@+id/" + name}
+              for node in root.iter():
+                  if node.get(A + "id") in wanted:
+                      return node
+              raise RuntimeError("Missing navigation view: " + name)
+
+          for path in targets:
+              tree = ET.parse(path)
+              root = tree.getroot()
+              rail = get(root, "cs_side_rail")
+              scroll = get(root, "top_nav_scroll")
+              dock = get(root, "top_nav_dock")
+              items = get(root, "top_nav_items")
+              indicator = get(root, "top_nav_indicator")
+
+              children = list(root)
+              content = next((x for x in children if x is not rail), None)
+              if content is None:
+                  raise RuntimeError("Main content container missing in " + str(path))
+
+              # Keep the same navigation buttons and IDs; only move their container.
+              root.set(A + "orientation", "vertical")
+              content.set(A + "layout_width", "match_parent")
+              content.set(A + "layout_height", "0dp")
+              content.set(A + "layout_weight", "1")
+              root.remove(rail)
+              root.append(rail)
+
+              # Remove the logo and separator from the rail; keep the navigation ScrollView.
+              for child in list(rail):
+                  if child is not scroll:
+                      rail.remove(child)
+
+              rail.set(A + "orientation", "horizontal")
+              rail.set(A + "gravity", "center")
+              rail.set(A + "layout_width", "match_parent")
+              rail.set(A + "layout_height", "wrap_content")
+              rail.set(A + "paddingTop", "5dp")
+              rail.set(A + "paddingBottom", "5dp")
+              rail.set(A + "background", "@android:color/transparent")
+
+              scroll.set(A + "layout_width", "wrap_content")
+              scroll.set(A + "layout_height", "wrap_content")
+              scroll.attrib.pop(A + "layout_weight", None)
+              scroll.set(A + "fillViewport", "false")
+              scroll.set(A + "horizontalScrollBarEnabled", "false")
+              scroll.set(A + "layout_gravity", "center")
+              scroll.set(A + "overScrollMode", "never")
+
+              for node in scroll.iter():
+                  if node.tag.split("}")[-1] == "LinearLayout" and node is not items.getparent if False else False:
+                      pass
+
+              # The wrapper and button row become horizontal; preserve every button/action ID.
+              wrapper = next((x for x in scroll.iter() if x is not items and x.tag.split("}")[-1] == "LinearLayout"), None)
+              if wrapper is None:
+                  raise RuntimeError("Navigation wrapper missing in " + str(path))
+              wrapper.set(A + "orientation", "horizontal")
+              wrapper.set(A + "layout_width", "wrap_content")
+              wrapper.set(A + "layout_height", "wrap_content")
+              items.set(A + "orientation", "horizontal")
+              items.set(A + "layout_width", "wrap_content")
+              items.set(A + "layout_height", "wrap_content")
+              dock.set(A + "layout_width", "wrap_content")
+              dock.set(A + "layout_height", "wrap_content")
+              dock.set(A + "background", "@drawable/bg_side_rail")
+              dock.set(A + "padding", "5dp")
+              indicator.set(A + "visibility", "gone")
+
+              tree.write(path, encoding="utf-8", xml_declaration=True)
+              print("Bottom horizontal dock applied:", path)
+
+          print("All original navigation controls retained.")
           PY
-          install -D app_pojavlauncher/src/main/res/layout/screen_opening_game.xml decoded/res/layout/screen_opening_game.xml
-          grep -q 'android:orientation="horizontal"' decoded/res/layout/include_lh_dock.xml
-          test -s decoded/res/layout/screen_opening_game.xml
-          echo "Horizontal navigation layouts copied into APK resources"
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          A = "{http://schemas.android.com/apk/res/android}"
+          for p in sorted(Path("decoded/res").glob("layout*/activity_cs_ui.xml")):
+              root = ET.parse(p).getroot()
+              assert root.get(A+"orientation") == "vertical", p
+              ids = {n.get(A+"id","").split("/")[-1] for n in root.iter()}
+              for required in ("cs_side_rail","top_nav_scroll","top_nav_items","nav_home","mod_store_button","open_files_button","nav_multiplayer","nav_skins","nav_playtime","nav_controls","nav_logs"):
+                  assert required in ids, (p, required)
+              assert root[-1].get(A+"id") == "@id/cs_side_rail", p
+              assert next(n for n in root.iter() if n.get(A+"id")=="@id/top_nav_items").get(A+"orientation") == "horizontal"
+          print("Verified horizontal bottom navigation in every APK layout variant.")
+          PY
 
       - name: Change Package ID And App Name
         run: |
