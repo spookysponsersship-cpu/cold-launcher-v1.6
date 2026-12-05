@@ -46,25 +46,24 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- Full-screen content -->
-        <!-- Persistent left navigation (shared across every launcher page) -->
+    <!-- Persistent horizontal navigation dock, centered at the bottom -->
     <include
         android:id="@+id/lh_dock"
         layout="@layout/include_lh_dock"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
+        android:layout_marginBottom="12dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/account_spinner" />
+        app:layout_constraintEnd_toEndOf="parent" />
 
-<androidx.fragment.app.FragmentContainerView
+    <androidx.fragment.app.FragmentContainerView
         android:id="@+id/container_fragment"
         android:layout_width="0dp"
         android:layout_height="0dp"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/lh_dock"
+        app:layout_constraintBottom_toTopOf="@id/lh_dock"
+        app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
     <!-- Old on-screen download progress bar REMOVED (developer req 8). Download
