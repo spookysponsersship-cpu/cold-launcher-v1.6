@@ -212,8 +212,7 @@ jobs:
               scroll.set(A + "layout_height", "wrap_content")
               scroll.attrib.pop(A + "layout_weight", None)
               scroll.set(A + "fillViewport", "false")
-              scroll.set(A + "horizontalScrollBarEnabled", "false")
-              scroll.set(A + "layout_gravity", "center")
+                  scroll.set(A + "layout_gravity", "center")
               scroll.set(A + "overScrollMode", "never")
 
               for node in scroll.iter():
