@@ -67,6 +67,33 @@ jobs:
                   print("NOT PRESENT IN APK")
           PY
 
+      - name: Inspect actual CS UI navigation container
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          A = "{http://schemas.android.com/apk/res/android}"
+          for p in sorted(Path("decoded/res").glob("layout*/activity_cs_ui.xml")):
+              print("\\n==========", p, "==========")
+              raw = p.read_text(encoding="utf-8")
+              print(raw[:50000])
+              try:
+                  root = ET.fromstring(raw)
+              except Exception as e:
+                  print("XML ERROR:", e)
+                  continue
+              def walk(node, depth=0):
+                  tag = node.tag.split("}")[-1]
+                  rid = node.get(A+"id", "")
+                  attrs = []
+                  for k in ("orientation","visibility","layout_width","layout_height","layout_gravity","gravity","onClick","src","background","contentDescription"):
+                      v=node.get(A+k)
+                      if v is not None: attrs.append(k+"="+v)
+                  print("  "*depth+tag+" "+rid+" "+"; ".join(attrs))
+                  for child in list(node): walk(child, depth+1)
+              walk(root)
+          PY
+
       - name: Print UI layout structure and clickable controls
         run: |
           python3 - <<'PY'
