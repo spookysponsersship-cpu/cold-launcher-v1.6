@@ -314,7 +314,7 @@ jobs:
               items.set(A + "layout_height", "wrap_content")
               dock.set(A + "layout_width", "wrap_content")
               dock.set(A + "layout_height", "wrap_content")
-              dock.set(A + "background", "@drawable/bg_side_rail")
+              dock.set(A + "background", "@android:color/transparent")
               dock.set(A + "padding", "5dp")
               indicator.set(A + "visibility", "gone")
 
