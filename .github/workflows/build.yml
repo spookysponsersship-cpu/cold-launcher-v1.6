@@ -152,6 +152,48 @@ jobs:
           print(f"Merged {copied} launcher resource entries; skipped {skipped} duplicates/unreadable entries.")
           PY
 
+      - name: Replace old launcher logos and app icons with uploaded CL logo
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          res = Path("decoded/res")
+          source = res / "drawable-nodpi" / "cl_brand_logo.webp"
+          if not source.is_file():
+              raise SystemExit("Missing uploaded CL logo: " + str(source))
+          logo = Image.open(source).convert("RGBA")
+          if logo.width != logo.height:
+              side = max(logo.size)
+              canvas = Image.new("RGBA", (side, side), (0, 0, 0, 255))
+              canvas.alpha_composite(logo, ((side-logo.width)//2, (side-logo.height)//2))
+              logo = canvas
+
+          changed = []
+          for folder in res.iterdir():
+              if not folder.is_dir():
+                  continue
+              if folder.name.startswith("mipmap-"):
+                  size = {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,
+                          "mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}.get(folder.name,192)
+                  names = ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png")
+              elif folder.name == "drawable-nodpi":
+                  size = 1024
+                  names = ("cs_logo.png","amethyst_logo.png")
+              else:
+                  continue
+              for name in names:
+                  target = folder / name
+                  if target.exists():
+                      logo.resize((size,size),Image.Resampling.LANCZOS).save(target,"PNG",optimize=True)
+                      changed.append(str(target))
+          if not changed:
+              raise SystemExit("No existing launcher logo/icon targets found to replace")
+          print("Replaced launcher brand images:")
+          print("\\n".join(changed))
+          PY
+
       - name: Move actual CS navigation rail to bottom horizontal dock
         run: |
           python3 - <<'PY'
