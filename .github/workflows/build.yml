@@ -194,6 +194,50 @@ jobs:
           print("\\n".join(changed))
           PY
 
+      - name: Replace remaining profile, splash and launcher icon assets
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          res = Path("decoded/res")
+          logo_path = res / "drawable-nodpi" / "cl_brand_logo.webp"
+          if not logo_path.exists():
+              raise SystemExit("CL logo source missing")
+          logo = Image.open(logo_path).convert("RGBA")
+
+          # Replace profile placeholder resource itself, not just similarly named source assets.
+          placeholder = res / "drawable" / "ic_cs_logo_placeholder.xml"
+          if placeholder.exists():
+              placeholder.unlink()
+          out = res / "drawable-nodpi" / "ic_cs_logo_placeholder.webp"
+          logo.save(out, "WEBP", quality=95, method=6)
+
+          # Replace every existing density variant using its original extension.
+          for folder in res.glob("mipmap-*"):
+              if not folder.is_dir():
+                  continue
+              size = {"mipmap-mdpi":48, "mipmap-hdpi":72, "mipmap-xhdpi":96,
+                      "mipmap-xxhdpi":144, "mipmap-xxxhdpi":192}.get(folder.name, 192)
+              for stem in ("ic_launcher", "ic_launcher_round", "ic_launcher_foreground"):
+                  targets = list(folder.glob(stem + ".*"))
+                  if not targets:
+                      continue
+                  for target in targets:
+                      target.unlink()
+                  logo.resize((size, size), Image.Resampling.LANCZOS).save(
+                      folder / (stem + ".webp"), "WEBP", quality=95, method=6
+                  )
+
+          # Replace the standalone bundled logo used by the original launcher.
+          assets_logo = Path("decoded/assets/cs_logo.png")
+          if assets_logo.exists():
+              logo.save(assets_logo, "PNG", optimize=True)
+
+          print("Replaced profile placeholder, all launcher icon variants and assets/cs_logo.png")
+          PY
+
       - name: Move actual CS navigation rail to bottom horizontal dock
         run: |
           python3 - <<'PY'
