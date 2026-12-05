@@ -243,7 +243,7 @@ jobs:
                   button.set(A + "focusableInTouchMode", "false")
                   button.set(A + "clickable", "true")
                   button.set(A + "background", "@drawable/cl_nav_item_selector")
-                  button.set(A + "imageTint", "@color/cl_nav_icon_tint")
+                  button.set(A + "tint", "@color/cl_nav_icon_tint")
 
               tree.write(path, encoding="utf-8", xml_declaration=True)
               print("Bottom horizontal dock applied:", path)
