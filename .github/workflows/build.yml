@@ -118,6 +118,47 @@ jobs:
                       print("SMALI_CANDIDATE:", p)
           PY
 
+      - name: Inspect Smali resource-id usage and header logo references
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          res = Path("decoded/res")
+          public = res / "values" / "public.xml"
+          names = ("nav_home","mod_store_button","open_files_button","nav_multiplayer",
+                   "nav_skins","nav_playtime","nav_controls","nav_logs",
+                   "activity_cs_ui","ic_cs_full","cl_brand_logo","ic_cs_logo_placeholder")
+          ids = {}
+          if public.exists():
+              for line in public.read_text(errors="ignore").splitlines():
+                  n = re.search(r'name="([^"]+)"', line)
+                  v = re.search(r'id="(0x[0-9a-fA-F]+)"', line)
+                  if n and v and n.group(1) in names:
+                      ids[n.group(1)] = v.group(1).lower()
+          print("RESOURCE IDS:", ids)
+          roots = list(Path("decoded").glob("smali*"))
+          for root in roots:
+              for p in root.rglob("*.smali"):
+                  try: lines = p.read_text(errors="ignore").splitlines()
+                  except OSError: continue
+                  matches = [(i,l) for i,l in enumerate(lines)
+                             if any(v in l.lower() for v in ids.values())]
+                  if matches:
+                      print("SMALI FILE:", p)
+                      for i,l in matches:
+                          print(f"  {i+1}: {l.strip()}")
+                          for near in lines[max(0,i-4):min(len(lines),i+7)]:
+                              print("    "+near.strip())
+          print("LAYOUT REFERENCES:")
+          for p in res.glob("layout*/*.xml"):
+              try: s=p.read_text(errors="ignore")
+              except OSError: continue
+              hits=[n for n in ("cl_brand_logo","ic_cs_full","ic_cs_logo_placeholder",
+                                "nav_home","mod_store_button","open_files_button")
+                    if n in s]
+              if hits: print(p, hits)
+          PY
+
       - name: Merge Launcher Source Resources
         run: |
           python3 - <<'PY'
