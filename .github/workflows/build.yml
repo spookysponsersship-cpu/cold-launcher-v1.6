@@ -192,6 +192,20 @@ jobs:
               raise SystemExit("No existing launcher logo/icon targets found to replace")
           print("Replaced launcher brand images:")
           print("\\n".join(changed))
+          # The released APK stores its real launcher/adaptive icons as WEBP, not PNG.
+          # Replace those exact WEBP resources too; otherwise Android keeps showing the old CS mark.
+          for folder in res.glob("mipmap-*"):
+              size = {"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,
+                      "mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}.get(folder.name,192)
+              for name in ("ic_launcher.webp","ic_launcher_round.webp","ic_launcher_foreground.webp"):
+                  target = folder / name
+                  if target.exists():
+                      logo.resize((size,size),Image.Resampling.LANCZOS).save(target,"WEBP",quality=98,method=6)
+                      print("Replaced WEBP app icon:", target)
+          mono = res / "drawable" / "ic_launcher_monochrome.webp"
+          if mono.exists():
+              logo.resize((192,192),Image.Resampling.LANCZOS).save(mono,"WEBP",quality=98,method=6)
+              print("Replaced monochrome app icon:", mono)
           PY
 
       - name: Replace remaining profile, splash and launcher icon assets
