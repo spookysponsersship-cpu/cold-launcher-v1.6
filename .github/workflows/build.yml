@@ -441,7 +441,11 @@ jobs:
 
           root.set("package", new)
           app.set(a + "label", "COLD LAUNCHER")
-          # Point Android directly at the uploaded CL artwork. This bypasses the\n          # original adaptive-icon foreground/background layers that showed a blank square.\n          app.set(a + "icon", "@drawable/cl_brand_logo")\n          app.set(a + "roundIcon", "@drawable/cl_brand_logo")\n          app.attrib.pop(a + "logo", None)
+          # Point Android directly at the uploaded CL artwork. This bypasses the
+          # original adaptive-icon foreground/background layers that showed a blank square.
+          app.set(a + "icon", "@drawable/cl_brand_logo")
+          app.set(a + "roundIcon", "@drawable/cl_brand_logo")
+          app.attrib.pop(a + "logo", None)
 
           tree.write(p, encoding="utf-8", xml_declaration=True)
 
