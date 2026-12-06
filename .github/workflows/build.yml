@@ -206,6 +206,16 @@ jobs:
           if mono.exists():
               logo.resize((192,192),Image.Resampling.LANCZOS).save(mono,"WEBP",quality=98,method=6)
               print("Replaced monochrome app icon:", mono)
+          # The launch screen uses this exact white CS drawable (view_launch_screen.xml).
+          # Earlier steps replaced similarly named assets but left this drawable untouched.
+          splash_logo = res / "drawable" / "ic_cs_full.webp"
+          if splash_logo.exists():
+              logo.resize((1024, 1024), Image.Resampling.LANCZOS).save(
+                  splash_logo, "WEBP", quality=98, method=6
+              )
+              print("Replaced actual splash-screen drawable:", splash_logo)
+          else:
+              raise SystemExit("Actual splash drawable res/drawable/ic_cs_full.webp is missing")
           PY
 
       - name: Replace remaining profile, splash and launcher icon assets
