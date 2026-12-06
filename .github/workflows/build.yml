@@ -180,7 +180,7 @@ jobs:
                   names = ("ic_launcher.png","ic_launcher_round.png","ic_launcher_foreground.png")
               elif folder.name == "drawable-nodpi":
                   size = 1024
-                  names = ("cs_logo.png","amethyst_logo.png")
+                  names = ("cs_logo.png","amethyst_logo.png","csl_launcher_logo.png")
               else:
                   continue
               for name in names:
