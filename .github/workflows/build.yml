@@ -158,6 +158,37 @@ jobs:
                     if n in s]
               if hits: print(p, hits)
           PY
+          python3 - <<'PY'
+          from pathlib import Path
+          targets = [
+              Path("decoded/smali/com/craftstudio/cslauncher/fragments/MainMenuFragment.smali"),
+              Path("decoded/smali/com/craftstudio/cslauncher/utils/TopNavDock.smali"),
+              Path("decoded/smali/com/craftstudio/cslauncher/LauncherActivity.smali"),
+          ]
+          for p in targets:
+              if not p.exists():
+                  print("MISSING:", p)
+                  continue
+              lines = p.read_text(errors="ignore").splitlines()
+              print("\\n========== FULL CLASS:", p, "==========")
+              if p.name == "MainMenuFragment.smali":
+                  wanted = ("setActiveNav", "onCreateView", "onViewCreated")
+                  for i,line in enumerate(lines):
+                      if line.startswith(".method") and any(x in line for x in wanted):
+                          j=i+1
+                          while j < len(lines) and not lines[j].startswith(".end method"):
+                              j+=1
+                          print("\\n".join(lines[i:min(j+1,len(lines))]))
+              elif p.name == "TopNavDock.smali":
+                  print("\\n".join(lines))
+              else:
+                  for i,line in enumerate(lines):
+                      if line.startswith(".method") and ("onDockItemClicked" in line or "onCreate" in line):
+                          j=i+1
+                          while j < len(lines) and not lines[j].startswith(".end method"):
+                              j+=1
+                          print("\\n".join(lines[i:min(j+1,len(lines))]))
+          PY
 
       - name: Merge Launcher Source Resources
         run: |
