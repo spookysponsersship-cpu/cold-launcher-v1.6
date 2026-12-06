@@ -55,6 +55,69 @@ jobs:
         run: |
           java -jar apktool.jar d -f original.apk -o decoded
 
+      - name: Inspect actual navigation handlers and remaining logo views
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          res = Path("decoded/res")
+          smali_roots = list(Path("decoded").glob("smali*"))
+          print("========== REMAINING CUSTOM LOGO VIEW REFERENCES ==========")
+          logo_hits = 0
+          for p in res.glob("layout*/*.xml"):
+              try:
+                  s = p.read_text(encoding="utf-8")
+              except Exception:
+                  continue
+              for line_no, line in enumerate(s.splitlines(), 1):
+                  if "CsBlockLogoView" in line or "BlockLogoView" in line:
+                      print(f"{p}:{line_no}:{line.strip()}")
+                      logo_hits += 1
+          print("CUSTOM_LOGO_VIEW_HITS:", logo_hits)
+
+          print("========== NAVIGATION RESOURCE IDS ==========")
+          public = res / "values" / "public.xml"
+          nav_ids = {}
+          if public.exists():
+              for line in public.read_text(encoding="utf-8").splitlines():
+                  if any(f'name="{n}"' in line for n in (
+                      "nav_home","mod_store_button","open_files_button",
+                      "nav_multiplayer","nav_skins","nav_playtime",
+                      "nav_controls","nav_logs"
+                  )):
+                      print(line.strip())
+                      m = re.search(r'name="([^"]+)"', line)
+                      v = re.search(r'id="(0x[0-9a-fA-F]+)"', line)
+                      if m and v: nav_ids[m.group(1)] = v.group(1)
+
+          print("========== SMALI REFERENCES TO NAV IDS ==========")
+          hits = 0
+          for root in smali_roots:
+              for p in root.rglob("*.smali"):
+                  try:
+                      lines = p.read_text(encoding="utf-8").splitlines()
+                  except Exception:
+                      continue
+                  for i, line in enumerate(lines):
+                      if any(f"->{name}:I" in line for name in nav_ids):
+                          print(f"--- {p}:{i+1} ---")
+                          for j in range(max(0,i-12), min(len(lines),i+24)):
+                              print(lines[j])
+                          hits += 1
+          print("NAV_SMALI_REFERENCE_HITS:", hits)
+
+          print("========== SMALI SET CONTENT VIEW / LISTENER CLASSES ==========")
+          for root in smali_roots:
+              for p in root.rglob("*.smali"):
+                  try:
+                      s = p.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+                  if "activity_cs_ui" in s or "nav_home" in s or "cs_side_rail" in s:
+                      print("SMALI_CANDIDATE:", p)
+          PY
+
       - name: Merge Launcher Source Resources
         run: |
           python3 - <<'PY'
