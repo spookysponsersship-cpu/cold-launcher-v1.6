@@ -494,6 +494,17 @@ jobs:
                   button.set(A + "background", "@drawable/cl_nav_item_selector")
                   button.set(A + "tint", "@color/cl_nav_icon_tint")
 
+              # Clear inherited keyboard-focus rectangles on every actual dock item,
+              # including buttons whose IDs differ between upstream APK variants.
+              for button in items.iter():
+                  if button is items:
+                      continue
+                  if button.get(A + "clickable") == "true" or button.get(A + "id"):
+                      button.set(A + "focusable", "false")
+                      button.set(A + "focusableInTouchMode", "false")
+                      if button.get(A + "clickable") == "true":
+                          button.set(A + "background", "@drawable/cl_nav_item_selector")
+
               tree.write(path, encoding="utf-8", xml_declaration=True)
               print("Bottom horizontal dock applied:", path)
 
@@ -895,7 +906,7 @@ jobs:
                   # Profile and EDIT use equal card heights; PLAY gets the larger lower slot.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
                        layout_weight="0.82", layout_marginBottom="10dp",
-                       background="@drawable/cl_edit_neon")
+                       background="@android:color/transparent")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
                        layout_weight="1.18")
                   actions.append(profile)
@@ -905,7 +916,7 @@ jobs:
                   # Portrait: keep the same original control sizes, stacked in a clean column.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
                        layout_weight="0.82", layout_marginBottom="10dp",
-                       background="@drawable/cl_edit_neon")
+                       background="@android:color/transparent")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
                        layout_weight="1.18")
                   actions.append(profile)
@@ -925,6 +936,21 @@ jobs:
           for path in layouts:
               is_landscape = "land" in path.parent.name
               patch(path, path, landscape=is_landscape)
+
+          # The original APK has no reliable wide-screen home variant on some
+          # devices. Create Android landscape-qualified copies so the banner
+          # stays on the LEFT and the controls stay on the RIGHT in landscape.
+          import shutil
+          for path in layouts:
+              folder = path.parent.name
+              if folder not in ("layout", "layout-v22"):
+                  continue
+              land_folder = folder.replace("layout", "layout-land", 1)
+              land_path = RES / land_folder / path.name
+              land_path.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(path, land_path)
+              patch(land_path, land_path, landscape=True)
+              print("Created landscape home layout:", land_path)
 
           print("Home button layout transformation completed.")
           PY
