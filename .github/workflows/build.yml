@@ -902,3 +902,29 @@ jobs:
                   actions.append(edit)
                   actions.append(play_box)
               else:
+                  # Portrait: keep the same original control sizes, stacked in a clean column.
+                  setv(edit, layout_width="match_parent", layout_height="0dp",
+                       layout_weight="0.82", layout_marginBottom="10dp",
+                       background="@drawable/cl_edit_neon")
+                  setv(play_box, layout_width="match_parent", layout_height="0dp",
+                       layout_weight="1.18")
+                  actions.append(profile)
+                  actions.append(edit)
+                  actions.append(play_box)
+
+              if cards is not None:
+                  setv(cards, visibility="gone")
+
+              tree.write(dst, encoding="utf-8", xml_declaration=True)
+              print("Redesigned home controls:", dst)
+
+          layouts = sorted(RES.glob("layout*/fragment_right_pane_home.xml"))
+          if not layouts:
+              raise SystemExit("No packaged home layout variants were found")
+
+          for path in layouts:
+              is_landscape = "land" in path.parent.name
+              patch(path, path, landscape=is_landscape)
+
+          print("Home button layout transformation completed.")
+          PY
