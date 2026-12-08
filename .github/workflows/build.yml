@@ -542,55 +542,6 @@ jobs:
           print("Verified horizontal bottom navigation in every APK layout variant.")
           PY
 
-      - name: Force-clear Android dock focus at runtime
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          p = Path("decoded/smali/com/craftstudio/cslauncher/LauncherActivity.smali")
-          if not p.exists():
-              raise SystemExit("LauncherActivity.smali missing")
-
-          s = p.read_text(encoding="utf-8")
-          start = s.find(".method protected onCreate(Landroid/os/Bundle;)V")
-          if start < 0:
-              raise SystemExit("LauncherActivity.onCreate not found")
-          end = s.find(".end method", start)
-          if end < 0:
-              raise SystemExit("LauncherActivity.onCreate end not found")
-          method = s[start:end]
-
-          marker = "invoke-direct {p0}, Lcom/craftstudio/cslauncher/LauncherActivity;->bindViews()V"
-          if marker not in method:
-              raise SystemExit("bindViews insertion point missing")
-          if "cl_force_clear_nav_focus" in method:
-              print("Runtime dock focus guard already present")
-              raise SystemExit(0)
-
-          ids = ("0x7f0a0544", "0x7f0a0517", "0x7f0a0564",
-                 "0x7f0a0546", "0x7f0a0548", "0x7f0a0547",
-                 "0x7f0a0543", "0x7f0a0545")
-          block = ["", "    # cl_force_clear_nav_focus"]
-          for i, rid in enumerate(ids):
-              block += [
-                  f"    const v0, {rid}",
-                  "    invoke-virtual {p0, v0}, Lcom/craftstudio/cslauncher/LauncherActivity;->findViewById(I)Landroid/view/View;",
-                  "    move-result-object v1",
-                  f"    if-eqz v1, :cl_nav_focus_done_{i}",
-                  "    invoke-virtual {v1}, Landroid/view/View;->clearFocus()V",
-                  "    const/4 v2, 0x0",
-                  "    invoke-virtual {v1, v2}, Landroid/view/View;->setFocusable(Z)V",
-                  "    invoke-virtual {v1, v2}, Landroid/view/View;->setFocusableInTouchMode(Z)V",
-                  "    invoke-virtual {v1, v2}, Landroid/view/View;->setDefaultFocusHighlightEnabled(Z)V",
-                  f"    :cl_nav_focus_done_{i}",
-              ]
-          method = method.replace(marker, marker + "\n" + "\n".join(block), 1)
-          s = s[:start] + method + s[end:]
-          p.write_text(s, encoding="utf-8")
-          print("Runtime focus disabled and cleared on all eight dock items.")
-          PY
-
       - name: Add neon navigation feedback resources
         run: |
           mkdir -p decoded/res/drawable decoded/res/color
