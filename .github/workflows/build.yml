@@ -449,15 +449,21 @@ jobs:
               rail.set(A + "gravity", "center")
               rail.set(A + "layout_width", "match_parent")
               rail.set(A + "layout_height", "wrap_content")
-              rail.set(A + "paddingTop", "5dp")
-              rail.set(A + "paddingBottom", "5dp")
+              rail.set(A + "paddingTop", "8dp")
+              rail.set(A + "paddingBottom", "14dp")
+              rail.set(A + "paddingLeft", "12dp")
+              rail.set(A + "paddingRight", "12dp")
               rail.set(A + "background", "@android:color/transparent")
+              rail.set(A + "gravity", "center_horizontal")
 
               # Convert the original vertical ScrollView into a true horizontal dock scroller.
               if scroll.tag.split("}")[-1] != "ScrollView":
                   raise RuntimeError("Unexpected navigation scroll class: " + scroll.tag)
               scroll.tag = "HorizontalScrollView"
-              scroll.set(A + "layout_width", "match_parent")
+              # Keep the horizontal scroller only as wide as its dock child.
+              # A match_parent scroller starts its child at the left edge on Android,
+              # even when the parent rail uses center gravity.
+              scroll.set(A + "layout_width", "wrap_content")
               scroll.set(A + "layout_height", "wrap_content")
               scroll.attrib.pop(A + "layout_weight", None)
               scroll.set(A + "fillViewport", "false")
@@ -477,8 +483,14 @@ jobs:
               items.set(A + "layout_height", "wrap_content")
               dock.set(A + "layout_width", "wrap_content")
               dock.set(A + "layout_height", "wrap_content")
-              dock.set(A + "background", "@android:color/transparent")
-              dock.set(A + "padding", "5dp")
+              dock.set(A + "layout_gravity", "center")
+              dock.set(A + "background", "@drawable/cl_bottom_dock_bg")
+              dock.set(A + "paddingLeft", "10dp")
+              dock.set(A + "paddingRight", "10dp")
+              dock.set(A + "paddingTop", "7dp")
+              dock.set(A + "paddingBottom", "7dp")
+              dock.set(A + "elevation", "14dp")
+              dock.set(A + "clipToPadding", "false")
               indicator.set(A + "visibility", "gone")
 
               # Remove Android's persistent keyboard-focus rectangle from touch navigation.
@@ -582,6 +594,14 @@ jobs:
       - name: Add neon navigation feedback resources
         run: |
           mkdir -p decoded/res/drawable decoded/res/color
+          cat > decoded/res/drawable/cl_bottom_dock_bg.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <corners android:radius="30dp" />
+              <gradient android:angle="0" android:startColor="#3210202B" android:centerColor="#3D17102B" android:endColor="#4A240F25" />
+              <stroke android:width="1.5dp" android:color="#8E456B88" />
+          </shape>
+          XML
           cat > decoded/res/drawable/cl_nav_item_selector.xml <<'XML'
           <?xml version="1.0" encoding="utf-8"?>
           <selector xmlns:android="http://schemas.android.com/apk/res/android">
@@ -595,22 +615,22 @@ jobs:
               <item android:state_activated="true">
                   <shape android:shape="rectangle">
                       <corners android:radius="18dp" />
-                      <solid android:color="#553A145A" />
-                      <stroke android:width="2dp" android:color="#E7B5FF" />
+                      <gradient android:angle="0" android:startColor="#743C174D" android:centerColor="#71331B43" android:endColor="#8A251D3B" />
+                      <stroke android:width="2dp" android:color="#F07BCB" />
                   </shape>
               </item>
               <item android:state_selected="true">
                   <shape android:shape="rectangle">
                       <corners android:radius="18dp" />
-                      <solid android:color="#553A145A" />
-                      <stroke android:width="2dp" android:color="#E7B5FF" />
+                      <gradient android:angle="0" android:startColor="#743C174D" android:centerColor="#71331B43" android:endColor="#8A251D3B" />
+                      <stroke android:width="2dp" android:color="#F07BCB" />
                   </shape>
               </item>
               <item android:state_pressed="true">
                   <shape android:shape="rectangle">
                       <corners android:radius="18dp" />
-                      <solid android:color="#774B176F" />
-                      <stroke android:width="2dp" android:color="#F0C8FF" />
+                      <gradient android:angle="0" android:startColor="#9A4C2B77" android:endColor="#9C9B245D" />
+                      <stroke android:width="2dp" android:color="#FF9BD8" />
                   </shape>
               </item>
               <item>
@@ -856,11 +876,11 @@ jobs:
               p.write_text(xml, encoding="utf-8")
 
           # One visible outline per control: clean violet shell, no nested double borders.
-          shape("cl_profile_neon", "#21152D", "#281638", "#17101F", "#C86BFF", "18dp", "2dp")
-          shape("cl_edit_neon", "#29143A", "#351849", "#21112F", "#C86BFF", "16dp", "2dp")
-          shape("cl_play_neon", "#8138D8", "#A63CE0", "#7130C5", "#E9B7FF", "20dp", "2.5dp")
-          shape("cl_play_face_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "17dp", "0dp")
-          shape("cl_play_edge_neon", "#A44BEA", "#B34FE8", "#8737D4", "#00000000", "20dp", "0dp")
+          shape("cl_profile_neon", "#24142D", "#32162F", "#241020", "#E66BAF", "18dp", "2dp")
+          shape("cl_edit_neon", "#28132F", "#3C193B", "#211020", "#D66BC0", "16dp", "2dp")
+          shape("cl_play_neon", "#6527B5", "#9D2C9C", "#C12C64", "#FF9BD8", "20dp", "2.5dp")
+          shape("cl_play_face_neon", "#8536C9", "#A735B0", "#C52B70", "#00000000", "17dp", "0dp")
+          shape("cl_play_edge_neon", "#8536C9", "#A735B0", "#C52B70", "#00000000", "20dp", "0dp")
 
           # Subtle diagonal glint overlay inset inside the single EDIT outline.
           edit_drawable = RES / "drawable" / "cl_edit_neon.xml"
