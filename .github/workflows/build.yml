@@ -494,16 +494,21 @@ jobs:
                   button.set(A + "background", "@drawable/cl_nav_item_selector")
                   button.set(A + "tint", "@color/cl_nav_icon_tint")
 
-              # Clear inherited keyboard-focus rectangles on every actual dock item,
-              # including buttons whose IDs differ between upstream APK variants.
+              # Clear Android's default focus highlight from the entire dock subtree.
+              # The grey rounded rectangle seen on touch devices is a platform focus
+              # highlight, not our purple selected-state selector.
+              dock.set(A + "focusable", "false")
+              dock.set(A + "focusableInTouchMode", "false")
+              dock.set(A + "defaultFocusHighlightEnabled", "false")
+              scroll.set(A + "defaultFocusHighlightEnabled", "false")
               for button in items.iter():
-                  if button is items:
-                      continue
-                  if button.get(A + "clickable") == "true" or button.get(A + "id"):
-                      button.set(A + "focusable", "false")
-                      button.set(A + "focusableInTouchMode", "false")
-                      if button.get(A + "clickable") == "true":
-                          button.set(A + "background", "@drawable/cl_nav_item_selector")
+                  button.set(A + "focusable", "false")
+                  button.set(A + "focusableInTouchMode", "false")
+                  button.set(A + "defaultFocusHighlightEnabled", "false")
+                  button.attrib.pop(A + "foreground", None)
+                  if button.get(A + "clickable") == "true":
+                      button.set(A + "background", "@drawable/cl_nav_item_selector")
+                      button.set(A + "defaultFocusHighlightEnabled", "false")
 
               tree.write(path, encoding="utf-8", xml_declaration=True)
               print("Bottom horizontal dock applied:", path)
