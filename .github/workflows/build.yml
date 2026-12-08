@@ -172,7 +172,7 @@ jobs:
               lines = p.read_text(errors="ignore").splitlines()
               print("\\n========== FULL CLASS:", p, "==========")
               if p.name == "MainMenuFragment.smali":
-                  wanted = ("setActiveNav", "onCreateView", "onViewCreated")
+                  wanted = ("setActiveNav", "onCreateView", "onViewCreated", "navigate", "isTwoPane", "showContentPicker", "syncActiveNav", "onCreate")
                   for i,line in enumerate(lines):
                       if line.startswith(".method") and any(x in line for x in wanted):
                           j=i+1
