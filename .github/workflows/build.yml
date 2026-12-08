@@ -934,8 +934,10 @@ jobs:
               raise SystemExit("No packaged home layout variants were found")
 
           for path in layouts:
-              is_landscape = "land" in path.parent.name
-              patch(path, path, landscape=is_landscape)
+              # Launcher activity is sensorLandscape; force the wide composition in BOTH
+              # default and landscape-qualified resources so Android cannot fall back
+              # to the old stacked portrait arrangement on device-specific qualifiers.
+              patch(path, path, landscape=True)
 
           # The original APK has no reliable wide-screen home variant on some
           # devices. Create Android landscape-qualified copies so the banner
