@@ -160,6 +160,7 @@ jobs:
           PY
           python3 - <<'PY'
           from pathlib import Path
+          import re
           targets = []
           for root in Path("decoded").glob("smali*"):
               targets += list(root.rglob("MainMenuFragment.smali"))
