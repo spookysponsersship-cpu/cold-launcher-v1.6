@@ -1002,6 +1002,39 @@ jobs:
           print("Home button layout transformation completed.")
           PY
 
+      - name: Disable runtime navigation focus indicator
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("decoded/smali/com/craftstudio/cslauncher/utils/TopNavDock.smali")
+          if not p.is_file():
+              raise SystemExit("TopNavDock.smali missing; refusing an unverified patch")
+          s = p.read_text(encoding="utf-8")
+          old = """    :cond_8
+
+              if-nez v5, :cond_9"""
+          # Apktool smali uses four-space indentation; match the exact control-flow point.
+          old = "    :cond_8\n\n    if-nez v5, :cond_9"
+          new = """    :cond_8
+
+              const/4 v1, 0x8
+
+              invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V
+
+              return-void
+
+    if-nez v5, :cond_9"""
+          if old not in s:
+              if "invoke-virtual {v0, v1}, Landroid/view/View;->setVisibility(I)V" in s:
+                  print("Runtime indicator patch already present.")
+              else:
+                  raise SystemExit("TopNavDock.setActive control-flow anchor not found; no blind patch applied")
+          else:
+              s = s.replace(old, new, 1)
+              p.write_text(s, encoding="utf-8")
+              print("Patched TopNavDock.setActive: selected-state updates remain; animated grey indicator is suppressed.")
+          PY
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o unsigned.apk
