@@ -529,11 +529,15 @@ jobs:
               dock.set(A + "focusableInTouchMode", "false")
               dock.set(A + "defaultFocusHighlightEnabled", "false")
               scroll.set(A + "defaultFocusHighlightEnabled", "false")
-              for node in rail.iter():
+              # Disable platform focus overlays on the entire activity view tree,
+              # not only ImageButtons: Android can draw the grey focus ring on a
+              # parent container even when its child buttons are not focusable.
+              for node in root.iter():
+                  node.set(A + "defaultFocusHighlightEnabled", "false")
                   node.set(A + "focusable", "false")
                   node.set(A + "focusableInTouchMode", "false")
-                  node.set(A + "defaultFocusHighlightEnabled", "false")
                   node.attrib.pop(A + "foreground", None)
+              for node in rail.iter():
                   if node.get(A + "clickable") == "true":
                       node.set(A + "background", "@drawable/cl_nav_item_selector")
 
@@ -904,18 +908,18 @@ jobs:
               setv(banner,
                    layout_width="0dp" if landscape else "match_parent",
                    layout_height="match_parent" if landscape else "0dp",
-                   layout_weight="1.05" if landscape else "0.82",
+                   layout_weight="0.95" if landscape else "0.82",
                    layout_marginEnd="10dp" if landscape else "0dp",
                    layout_marginBottom="0dp" if landscape else "10dp")
               setv(actions,
                    layout_width="0dp" if landscape else "match_parent",
                    layout_height="match_parent" if landscape else "0dp",
-                   layout_weight="0.95" if landscape else "1.18",
+                   layout_weight="1.05" if landscape else "1.18",
                    orientation="vertical", padding="4dp")
 
               # Profile remains the original clickable view; only its visual shell changes.
               setv(profile, layout_width="match_parent", layout_height="0dp",
-                   layout_weight="1.0", layout_marginBottom="10dp",
+                   layout_weight="1.0", minHeight="84dp", layout_marginBottom="10dp",
                    background="@drawable/cl_profile_neon")
               for el in profile.iter():
                   tag = el.tag.split("}")[-1]
@@ -935,7 +939,7 @@ jobs:
 
               setv(edit, background="@android:color/transparent", foreground="@null", backgroundTint="@null", elevation="0dp")
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
-                   background="@drawable/cl_edit_neon", gravity="center")
+                   minHeight="64dp", background="@drawable/cl_edit_neon", gravity="center")
               for el in edit_inner.iter():
                   if el.tag.split("}")[-1] == "TextView":
                       setv(el, textColor="#FFD2F3", textStyle="bold")
@@ -952,10 +956,10 @@ jobs:
               if landscape:
                   # Profile and EDIT use equal card heights; PLAY gets the larger lower slot.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="1.0", layout_marginBottom="10dp",
+                       layout_weight="1.0", minHeight="64dp", layout_marginBottom="10dp",
                        background="@android:color/transparent")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="1.18")
+                       layout_weight="1.18", minHeight="112dp")
                   actions.append(profile)
                   actions.append(edit)
                   actions.append(play_box)
