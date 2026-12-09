@@ -529,14 +529,13 @@ jobs:
               dock.set(A + "focusableInTouchMode", "false")
               dock.set(A + "defaultFocusHighlightEnabled", "false")
               scroll.set(A + "defaultFocusHighlightEnabled", "false")
-              for button in items.iter():
-                  button.set(A + "focusable", "false")
-                  button.set(A + "focusableInTouchMode", "false")
-                  button.set(A + "defaultFocusHighlightEnabled", "false")
-                  button.attrib.pop(A + "foreground", None)
-                  if button.get(A + "clickable") == "true":
-                      button.set(A + "background", "@drawable/cl_nav_item_selector")
-                      button.set(A + "defaultFocusHighlightEnabled", "false")
+              for node in rail.iter():
+                  node.set(A + "focusable", "false")
+                  node.set(A + "focusableInTouchMode", "false")
+                  node.set(A + "defaultFocusHighlightEnabled", "false")
+                  node.attrib.pop(A + "foreground", None)
+                  if node.get(A + "clickable") == "true":
+                      node.set(A + "background", "@drawable/cl_nav_item_selector")
 
               tree.write(path, encoding="utf-8", xml_declaration=True)
               print("Bottom horizontal dock applied:", path)
@@ -916,7 +915,7 @@ jobs:
 
               # Profile remains the original clickable view; only its visual shell changes.
               setv(profile, layout_width="match_parent", layout_height="0dp",
-                   layout_weight="0.82", layout_marginBottom="10dp",
+                   layout_weight="1.0", layout_marginBottom="10dp",
                    background="@drawable/cl_profile_neon")
               for el in profile.iter():
                   tag = el.tag.split("}")[-1]
@@ -953,7 +952,7 @@ jobs:
               if landscape:
                   # Profile and EDIT use equal card heights; PLAY gets the larger lower slot.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="0.82", layout_marginBottom="10dp",
+                       layout_weight="1.0", layout_marginBottom="10dp",
                        background="@android:color/transparent")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
                        layout_weight="1.18")
@@ -963,7 +962,7 @@ jobs:
               else:
                   # Portrait: keep the same original control sizes, stacked in a clean column.
                   setv(edit, layout_width="match_parent", layout_height="0dp",
-                       layout_weight="0.82", layout_marginBottom="10dp",
+                       layout_weight="1.0", layout_marginBottom="10dp",
                        background="@android:color/transparent")
                   setv(play_box, layout_width="match_parent", layout_height="0dp",
                        layout_weight="1.18")
