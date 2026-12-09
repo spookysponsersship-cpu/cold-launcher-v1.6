@@ -160,24 +160,21 @@ jobs:
           PY
           python3 - <<'PY'
           from pathlib import Path
-          targets = [
-              Path("decoded/smali/com/craftstudio/cslauncher/fragments/MainMenuFragment.smali"),
-              Path("decoded/smali/com/craftstudio/cslauncher/utils/TopNavDock.smali"),
-              Path("decoded/smali/com/craftstudio/cslauncher/LauncherActivity.smali"),
-          ]
+          targets = []
+          for root in Path("decoded").glob("smali*"):
+              targets += list(root.rglob("MainMenuFragment.smali"))
+              targets += list(root.rglob("TopNavDock.smali"))
+              targets += list(root.rglob("LauncherActivity.smali"))
           for p in targets:
-              if not p.exists():
-                  print("MISSING:", p)
-                  continue
               lines = p.read_text(errors="ignore").splitlines()
-              print("\\n========== FULL CLASS:", p, "==========")
+              print("\\n========== CLASS:", p, "==========")
               if p.name == "MainMenuFragment.smali":
-                  wanted = ("setActiveNav", "onCreateView", "onViewCreated", "navigate", "isTwoPane", "showContentPicker", "syncActiveNav", "onCreate")
+                  print("CLASS HEADER:", "\\n".join(lines[:35]))
+                  wanted = ("<init>", "onCreateView", "onViewCreated", "onCreate", "navigate", "isTwoPane")
                   for i,line in enumerate(lines):
                       if line.startswith(".method") and any(x in line for x in wanted):
                           j=i+1
-                          while j < len(lines) and not lines[j].startswith(".end method"):
-                              j+=1
+                          while j < len(lines) and not lines[j].startswith(".end method"): j+=1
                           print("\\n".join(lines[i:min(j+1,len(lines))]))
               elif p.name == "TopNavDock.smali":
                   print("\\n".join(lines))
@@ -185,10 +182,27 @@ jobs:
                   for i,line in enumerate(lines):
                       if line.startswith(".method") and ("onDockItemClicked" in line or "onCreate" in line):
                           j=i+1
-                          while j < len(lines) and not lines[j].startswith(".end method"):
-                              j+=1
+                          while j < len(lines) and not lines[j].startswith(".end method"): j+=1
                           print("\\n".join(lines[i:min(j+1,len(lines))]))
-          PY
+          print("========== MAIN MENU LAYOUT RESOURCE MAP ==========")
+          rlayout = Path("decoded/smali/com/craftstudio/cslauncher/R$layout.smali")
+          if rlayout.exists():
+              print("\\n".join(x for x in rlayout.read_text(errors="ignore").splitlines()
+                               if any(k in x for k in ("fragment_main_menu", "fragment_right_pane_home", "main_menu"))))
+          print("========== LAYOUTS CONTAINING MAIN MENU CONTAINER IDS ==========")
+          public = Path("decoded/res/values/public.xml")
+          wanted_ids = set()
+          if public.exists():
+              for line in public.read_text(errors="ignore").splitlines():
+                  if any(f'name="{n}"' in line for n in ("right_pane_container","left_pane_container","pane_guideline")):
+                      m = re.search(r'id="(0x[0-9a-fA-F]+)"', line)
+                      if m: wanted_ids.add(m.group(1).lower())
+                      print(line.strip())
+          for p in Path("decoded/res").glob("layout*/*.xml"):
+              s=p.read_text(errors="ignore")
+              if "right_pane_container" in s or "left_pane_container" in s or "pane_guideline" in s:
+                  print("PANE LAYOUT:",p)
+                  print(s[:16000])Y
 
       - name: Merge Launcher Source Resources
         run: |
