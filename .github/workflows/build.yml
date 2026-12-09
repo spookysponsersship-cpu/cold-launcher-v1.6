@@ -203,7 +203,7 @@ jobs:
               if "right_pane_container" in s or "left_pane_container" in s or "pane_guideline" in s:
                   print("PANE LAYOUT:",p)
                   print(s[:16000])
-PY
+          PY
 
       - name: Merge Launcher Source Resources
         run: |
