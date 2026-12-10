@@ -81,6 +81,26 @@ jobs:
           print("Disabled all three runtime indicator show/hide animation paths:", p)
           PY
 
+      - name: Remove grey dock tap overlay while preserving selected glow
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          matches = list(Path("decoded").glob("smali*/com/craftstudio/cslauncher/utils/TopNavDock.smali"))
+          if len(matches) != 1:
+              raise RuntimeError(f"Expected one TopNavDock.smali, found {len(matches)}")
+          p = matches[0]
+          s = p.read_text(encoding="utf-8")
+          call = "invoke-static {p1}, Lcom/craftstudio/cslauncher/utils/motion/MainMenuMotion;->dockTap(Landroid/view/View;)V"
+          if s.count(call) != 1:
+              raise RuntimeError(f"Expected exactly one dockTap call, found {s.count(call)}")
+          s = s.replace(call, "nop", 1)
+          p.write_text(s, encoding="utf-8")
+          if call in p.read_text(encoding="utf-8"):
+              raise RuntimeError("dockTap call still present after patch")
+          print("Removed the grey tap-animation hook; selected-state selector remains enabled.")
+          PY
+
       - name: Inspect actual navigation handlers and remaining logo views
         run: |
           python3 - <<'PY'
