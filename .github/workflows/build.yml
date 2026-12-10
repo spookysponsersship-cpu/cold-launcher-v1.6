@@ -958,8 +958,8 @@ jobs:
                    orientation="vertical", padding="4dp")
 
               # Profile remains the original clickable view; only its visual shell changes.
-              setv(profile, layout_width="match_parent", layout_height="84dp",
-                   minHeight="84dp", layout_marginBottom="10dp",
+              setv(profile, layout_width="match_parent", layout_height="52dp",
+                   minHeight="52dp", layout_marginBottom="6dp",
                    background="@drawable/cl_profile_neon")
               for el in profile.iter():
                   tag = el.tag.split("}")[-1]
@@ -979,7 +979,7 @@ jobs:
 
               setv(edit, background="@android:color/transparent", foreground="@null", backgroundTint="@null", elevation="0dp")
               setv(edit_inner, layout_width="match_parent", layout_height="match_parent",
-                   minHeight="84dp", background="@drawable/cl_edit_neon", gravity="center")
+                   minHeight="52dp", background="@drawable/cl_edit_neon", gravity="center")
               for el in edit_inner.iter():
                   if el.tag.split("}")[-1] == "TextView":
                       setv(el, textColor="#FFD2F3", textStyle="bold")
@@ -996,8 +996,8 @@ jobs:
               if landscape:
                   # Keep both main cards at their current size and reserve a visible,
                   # compact PLAY slot so it cannot be pushed below the clipped home panel.
-                  setv(edit, layout_width="match_parent", layout_height="84dp",
-                       minHeight="84dp", layout_marginBottom="6dp",
+                  setv(edit, layout_width="match_parent", layout_height="52dp",
+                       minHeight="52dp", layout_marginBottom="6dp",
                        background="@android:color/transparent")
                   setv(profile, layout_marginBottom="6dp")
                   setv(play_box, layout_width="match_parent", layout_height="52dp",
