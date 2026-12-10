@@ -91,6 +91,95 @@ jobs:
                           print(p.read_text(errors="replace"))
           PY
 
+      - name: Replace old vertical intro with COLD LAUNCHER horizontal reveal layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("decoded/res/layout/view_brand_intro.xml")
+          if not p.exists():
+              raise SystemExit("Brand intro layout missing")
+          xml = """<?xml version="1.0" encoding="utf-8"?>
+          <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@id/bi_root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#FF050509"
+              android:clickable="true"
+              android:focusable="true">
+              <LinearLayout
+                  android:id="@id/bi_group"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"
+                  android:layout_gravity="center"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal">
+                  <FrameLayout
+                      android:layout_width="156dp"
+                      android:layout_height="156dp">
+                      <View
+                          android:id="@id/bi_glow"
+                          android:layout_width="match_parent"
+                          android:layout_height="match_parent"
+                          android:background="@drawable/bg_bi_glow" />
+                      <ImageView
+                          android:id="@id/bi_logo"
+                          android:layout_width="112dp"
+                          android:layout_height="112dp"
+                          android:layout_gravity="center"
+                          android:importantForAccessibility="no"
+                          android:scaleType="fitCenter"
+                          android:src="@drawable/ic_cs_full" />
+                  </FrameLayout>
+                  <LinearLayout
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:layout_marginStart="22dp"
+                      android:gravity="center_vertical"
+                      android:orientation="vertical">
+                      <TextView
+                          android:id="@id/bi_team"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="@string/brand_team_name"
+                          android:textColor="#FFC6C6CE"
+                          android:textSize="11sp"
+                          android:textStyle="bold"
+                          android:letterSpacing="0.30" />
+                      <TextView
+                          android:id="@id/bi_title"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="7dp"
+                          android:fontFamily="@font/minecraft_ten"
+                          android:includeFontPadding="false"
+                          android:letterSpacing="0.04"
+                          android:text="@string/brand_short_name"
+                          android:textColor="#FFF5F0FF"
+                          android:textSize="27sp" />
+                      <View
+                          android:id="@id/bi_line"
+                          android:layout_width="match_parent"
+                          android:layout_height="2dp"
+                          android:layout_marginTop="10dp"
+                          android:background="@drawable/bg_bi_line" />
+                      <TextView
+                          android:id="@id/bi_version"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginTop="9dp"
+                          android:text="@string/brand_version"
+                          android:textColor="#FF9B91A8"
+                          android:textSize="11.5sp"
+                          android:textStyle="bold"
+                          android:letterSpacing="0.22" />
+                  </LinearLayout>
+              </LinearLayout>
+          </FrameLayout>
+          """
+          p.write_text(xml, encoding="utf-8")
+          print("Replaced old stacked intro with horizontal CL logo + title reveal layout.")
+          PY
+
       - name: Disable runtime grey dock indicator
         run: |
           python3 - <<'PY'
