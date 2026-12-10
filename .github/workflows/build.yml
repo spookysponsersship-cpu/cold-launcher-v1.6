@@ -1063,6 +1063,26 @@ jobs:
           $ANDROID_HOME/build-tools/35.0.0/aapt \
             dump badging aligned.apk | head -n 1
 
+      - name: Validate Android 10 APK Compatibility
+        run: |
+          set -euo pipefail
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging aligned.apk > badging.txt
+          cat badging.txt
+          grep -q "^package: name='com.stackpulsedevs.coldlauncher'" badging.txt
+          MIN_SDK="$(sed -n "s/^sdkVersion:'\\([^']*\\)'.*/\\1/p" badging.txt | head -n 1)"
+          TARGET_SDK="$(sed -n "s/^targetSdkVersion:'\\([^']*\\)'.*/\\1/p" badging.txt | head -n 1)"
+          test -n "$MIN_SDK"
+          test -n "$TARGET_SDK"
+          echo "minSdkVersion=$MIN_SDK targetSdkVersion=$TARGET_SDK"
+          if [ "$MIN_SDK" -gt 29 ]; then
+            echo "APK cannot install on Android 10/API 29."
+            exit 1
+          fi
+          "$AAPT" dump xmltree aligned.apk AndroidManifest.xml > manifest-tree.txt
+          grep -q "E: manifest" manifest-tree.txt
+          unzip -t aligned.apk >/dev/null
+          echo "Manifest and APK archive checks passed."
       - name: Generate Keystore
         run: |
           keytool -genkeypair -v \
