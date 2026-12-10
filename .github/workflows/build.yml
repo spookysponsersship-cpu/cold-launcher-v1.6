@@ -55,6 +55,42 @@ jobs:
         run: |
           java -jar apktool.jar d -f original.apk -o decoded
       
+      - name: Inspect startup intro layout and animation implementation
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          for name in ("view_brand_intro.xml", "view_launch_screen.xml"):
+              p = Path("decoded/res/layout") / name
+              print("\\n===== "+str(p)+" =====")
+              print(p.read_text(errors="replace") if p.exists() else "MISSING")
+          roots = list(Path("decoded").glob("smali*"))
+          for root in roots:
+              for p in root.rglob("AnimationManager.smali"):
+                  lines = p.read_text(errors="replace").splitlines()
+                  print("\\n===== "+str(p)+" =====")
+                  for i, line in enumerate(lines):
+                      if line.startswith(".method") and ("playBrandIntro" in line or "Intro" in line or "intro" in line):
+                          j = i + 1
+                          while j < len(lines) and not lines[j].startswith(".end method"):
+                              j += 1
+                          print("\\n".join(lines[i:min(j+1, len(lines))]))
+          for root in roots:
+              for p in root.rglob("LauncherActivity.smali"):
+                  lines = p.read_text(errors="replace").splitlines()
+                  print("\\n===== LauncherActivity intro call sites =====")
+                  for i, line in enumerate(lines):
+                      if "playBrandIntro" in line or "lambda$onCreate$15" in line:
+                          print("\\n".join(lines[max(0,i-12):min(len(lines),i+15)]))
+          print("\\n===== animation resources =====")
+          for folder in (Path("decoded/res/anim"), Path("decoded/res/animator"), Path("decoded/res/drawable")):
+              if folder.exists():
+                  for p in sorted(folder.glob("*intro*")) + sorted(folder.glob("*brand*")):
+                      print(p)
+                      if p.suffix == ".xml":
+                          print(p.read_text(errors="replace"))
+          PY
+
       - name: Disable runtime grey dock indicator
         run: |
           python3 - <<'PY'
