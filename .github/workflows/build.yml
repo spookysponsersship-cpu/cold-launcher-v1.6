@@ -938,8 +938,8 @@ jobs:
                    orientation="vertical", padding="4dp")
 
               # Profile remains the original clickable view; only its visual shell changes.
-              setv(profile, layout_width="match_parent", layout_height="0dp",
-                   layout_weight="1.0", minHeight="84dp", layout_marginBottom="10dp",
+              setv(profile, layout_width="match_parent", layout_height="84dp",
+                   minHeight="84dp", layout_marginBottom="10dp",
                    background="@drawable/cl_profile_neon")
               for el in profile.iter():
                   tag = el.tag.split("}")[-1]
