@@ -1,4 +1,4 @@
-name: Validate COLD LAUNCHER feature branch
+name: Build COLD LAUNCHER full release APK
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -37,6 +37,8 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      # CI placeholder only. Replace with the real Firebase config before
+      # distributing an APK that needs Firebase-backed services.
       - name: Create CI-only Google Services config
         run: |
           cat > app_pojavlauncher/google-services.json <<'EOF'
@@ -51,7 +53,7 @@ jobs:
                 "client_info": {
                   "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
                   "android_client_info": {
-                    "package_name": "com.cslaucher.plus.debug"
+                    "package_name": "com.cslaucher.plus"
                   }
                 },
                 "api_key": [
@@ -63,13 +65,20 @@ jobs:
           }
           EOF
 
-      - name: Build debug APK
-        run: ./gradlew :app_pojavlauncher:assembleDebug --no-daemon -PkeepX86=false
+      - name: Build full-ABI release APK
+        run: ./gradlew :app_pojavlauncher:assembleRelease --no-daemon -PkeepX86=true
 
-      - name: Upload debug APK
+      - name: Verify APK output
+        run: |
+          APK="app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk"
+          test -s "$APK"
+          ls -lh "$APK"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' | head -40
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: cold-launcher-aerix-features-debug
-          path: app_pojavlauncher/build/outputs/apk/debug/*.apk
+          name: cold-launcher-aerix-features-full-release
+          path: app_pojavlauncher/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 7
