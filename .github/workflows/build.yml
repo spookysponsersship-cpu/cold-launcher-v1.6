@@ -1230,6 +1230,29 @@ jobs:
                       print("\n".join(lines[i:min(j + 1, len(lines))]))
           PY
 
+      - name: Fix Dex jumbo string in SettingsPopup
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          matches = list(Path("decoded").glob("smali*/com/craftstudio/cslauncher/prefs/SettingsPopup.smali"))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one SettingsPopup.smali, found {len(matches)}")
+          p = matches[0]
+          s = p.read_text(encoding="utf-8")
+          pattern = r"(\.method private submitPositive\(\)V.*?)(\.end method)"
+          m = re.search(pattern, s, re.S)
+          if not m:
+              raise SystemExit("submitPositive()V not found")
+          body = m.group(1)
+          updated, count = re.subn(r"(?m)^(\s*)const-string (v\d+),", r"\1const-string/jumbo \2,", body)
+          if count == 0:
+              raise SystemExit("No const-string instruction found in submitPositive()V")
+          s = s[:m.start(1)] + updated + s[m.end(1):]
+          p.write_text(s, encoding="utf-8")
+          print(f"Promoted {count} const-string instruction(s) to jumbo in {p}")
+          PY
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o unsigned.apk
