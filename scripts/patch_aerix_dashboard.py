@@ -131,61 +131,57 @@ dashboard.write_text(""".class public final Lcom/craftstudio/cslauncher/game/Per
 """, encoding="utf-8")
 
 
-# Add a matching Performance shortcut to the launcher Home panel. The XML
-# onClick callback resolves against the hosting LauncherActivity.
+# Add Performance at the far-right end of the existing bottom navigation dock.
+# Clone the final native nav item so its sizing, spacing and selector match exactly.
 import xml.etree.ElementTree as ET
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
 ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
-ET.register_namespace("tools", "http://schemas.android.com/tools")
 
-home_layouts = sorted((root / "res").glob("layout*/fragment_right_pane_home.xml"))
-if not home_layouts:
-    raise SystemExit("Home panel layout variants not found")
-for home_path in home_layouts:
-    tree = ET.parse(home_path)
-    home_root = tree.getroot()
-    actions = None
-    for node in home_root.iter():
-        if node.get(ANDROID + "id") in ("@id/home_action_row", "@+id/home_action_row"):
-            actions = node
-            break
-    if actions is None:
-        raise SystemExit("home_action_row missing in " + str(home_path))
-    if not any(node.get(ANDROID + "id") in ("@id/cl_home_performance", "@+id/cl_home_performance")
-               for node in actions.iter()):
-        button = ET.Element("FrameLayout", {
-            ANDROID + "id": "@+id/cl_home_performance",
-            ANDROID + "layout_width": "match_parent",
-            ANDROID + "layout_height": "44dp",
-            ANDROID + "layout_marginBottom": "6dp",
-            ANDROID + "background": "@drawable/cl_edit_neon",
-            ANDROID + "clickable": "true",
-            ANDROID + "focusable": "true",
-            ANDROID + "onClick": "openPerformanceDashboard",
-            ANDROID + "contentDescription": "Open Performance settings"
-        })
-        label = ET.SubElement(button, "TextView", {
-            ANDROID + "layout_width": "match_parent",
-            ANDROID + "layout_height": "match_parent",
-            ANDROID + "gravity": "center",
-            ANDROID + "text": "PERFORMANCE",
-            ANDROID + "textColor": "#FFD2F3",
-            ANDROID + "textSize": "12sp",
-            ANDROID + "textStyle": "bold",
-            ANDROID + "letterSpacing": "0.08",
-            ANDROID + "includeFontPadding": "false"
-        })
-        children = list(actions)
-        play_index = next((i for i, child in enumerate(children)
-                           if child.get(ANDROID + "id") in ("@id/home_play_container", "@+id/home_play_container")), len(children))
-        actions.insert(play_index, button)
-    tree.write(home_path, encoding="utf-8", xml_declaration=True)
-    print("Added Home Performance shortcut:", home_path)
+nav_layouts = sorted((root / "res").glob("layout*/activity_cs_ui.xml"))
+if not nav_layouts:
+    raise SystemExit("Bottom navigation layout variants not found")
+for nav_path in nav_layouts:
+    tree = ET.parse(nav_path)
+    nav_root = tree.getroot()
+    items = next((n for n in nav_root.iter()
+                  if n.get(ANDROID + "id") in ("@id/top_nav_items", "@+id/top_nav_items")), None)
+    if items is None:
+        raise SystemExit("top_nav_items missing in " + str(nav_path))
+    existing = next((n for n in items.iter()
+                     if n.get(ANDROID + "id") in ("@id/nav_performance", "@+id/nav_performance")), None)
+    if existing is None:
+        last = next((n for n in items
+                     if n.get(ANDROID + "id") in ("@id/nav_logs", "@+id/nav_logs")), None)
+        if last is None:
+            raise SystemExit("nav_logs anchor missing in " + str(nav_path))
+        button = ET.fromstring(ET.tostring(last, encoding="unicode"))
+        button.set(ANDROID + "id", "@+id/nav_performance")
+        button.set(ANDROID + "src", "@drawable/cl_nav_performance")
+        button.set(ANDROID + "contentDescription", "Performance")
+        button.set(ANDROID + "onClick", "openPerformanceDashboard")
+        button.set(ANDROID + "clickable", "true")
+        button.set(ANDROID + "focusable", "false")
+        button.set(ANDROID + "focusableInTouchMode", "false")
+        items.append(button)
+    tree.write(nav_path, encoding="utf-8", xml_declaration=True)
+    print("Added dock Performance icon:", nav_path)
+
+# Minimal matching vector icon (sliders/tuning).
+drawable = root / "res/drawable/cl_nav_performance.xml"
+drawable.parent.mkdir(parents=True, exist_ok=True)
+drawable.write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M4,7h6v2H4zM14,7h6v2h-6zM10,5h4v6h-4zM4,15h2v2H4zM10,15h10v2H10zM6,13h4v6H6z" />
+</vector>
+""", encoding="utf-8")
 
 launcher = next(root.glob("smali*/com/craftstudio/cslauncher/LauncherActivity.smali"), None)
 if launcher is None:
-    raise SystemExit("LauncherActivity.smali not found for Home callback")
+    raise SystemExit("LauncherActivity.smali not found for dock callback")
 ls = launcher.read_text(encoding="utf-8")
 callback = ".method public openPerformanceDashboard(Landroid/view/View;)V"
 if callback not in ls:
@@ -197,7 +193,7 @@ if callback not in ls:
 .end method
 """
     launcher.write_text(ls, encoding="utf-8")
-    print("Added Home Performance click callback to LauncherActivity.")
+    print("Added bottom-dock Performance click callback to LauncherActivity.")
 
-print("Added Performance Monitor menu item and dialog.")
-print("Existing seven menu actions are preserved; refresh rate is explicitly not labelled as game FPS.")
+print("Performance Monitor is placed in the bottom navigation dock, not the Home action row.")
+print("The Selected Profile, Edit and Play controls remain in their original Home positions.")
