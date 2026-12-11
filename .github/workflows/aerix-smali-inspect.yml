@@ -87,7 +87,8 @@ jobs:
           print("Copied", len(copied), "key Smali files")
           print("Indexed", len(inventory), "potential feature/service classes")
           if not any(Path(x).name == "MainActivity.smali" for x in copied):
-              raise SystemExit("Original MainActivity Smali not found")
+              print("NOTICE: Original APK uses a differently named launcher activity; use manifest and class inventory to identify it.")
+          print("Inspection map ready.")
           PY
 
       - name: Upload original APK integration map
