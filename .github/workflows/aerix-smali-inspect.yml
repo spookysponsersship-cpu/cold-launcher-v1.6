@@ -1,0 +1,99 @@
+name: Inspect Original APK Smali for Aerix Integration
+
+on:
+  push:
+    branches:
+      - aerix-features-coldlauncher
+    paths:
+      - ".github/workflows/aerix-smali-inspect.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download original CS Launcher Plus 1.6 APK
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/download/v1.6.0/CS-Launcher-Plus-1.6.apk" \
+            -o original.apk
+          test -s original.apk
+
+      - name: Download APKTool
+        run: |
+          curl -fL --retry 3 \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar" \
+            -o apktool.jar
+          test -s apktool.jar
+
+      - name: Decode and map original in-game implementation
+        run: |
+          java -jar apktool.jar d -f original.apk -o decoded
+          mkdir -p aerix-inspection
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, shutil
+
+          out = Path("aerix-inspection")
+          roots = list(Path("decoded").glob("smali*"))
+          wanted_names = {
+              "MainActivity.smali", "GameService.smali",
+              "TopNavDock.smali", "MainMenuFragment.smali",
+          }
+          copied = []
+          for root in roots:
+              for p in root.rglob("*.smali"):
+                  if p.name in wanted_names:
+                      rel = p.relative_to("decoded")
+                      dest = out / rel
+                      dest.parent.mkdir(parents=True, exist_ok=True)
+                      shutil.copy2(p, dest)
+                      copied.append(str(rel))
+
+          # Inventory likely game-menu and service classes without copying the
+          # entire decoded application into the diagnostic artifact.
+          inventory = []
+          for root in roots:
+              for p in root.rglob("*.smali"):
+                  name = p.name.lower()
+                  if any(k in name for k in ("record", "capture", "audio", "music", "gameaction", "menuadapter", "service")):
+                      inventory.append(str(p.relative_to("decoded")))
+
+          (out / "class-inventory.txt").write_text(
+              "KEY CLASSES COPIED:\n" + "\n".join(copied) +
+              "\n\nPOTENTIAL FEATURE / SERVICE CLASSES:\n" + "\n".join(sorted(inventory)),
+              encoding="utf-8"
+          )
+
+          # Record original manifest declarations relevant to runtime capture,
+          # playback and foreground services.
+          manifest = Path("decoded/AndroidManifest.xml")
+          (out / "original-manifest.xml").write_text(
+              manifest.read_text(errors="replace"), encoding="utf-8"
+          )
+          print("Copied", len(copied), "key Smali files")
+          print("Indexed", len(inventory), "potential feature/service classes")
+          if not any(Path(x).name == "MainActivity.smali" for x in copied):
+              raise SystemExit("Original MainActivity Smali not found")
+          PY
+
+      - name: Upload original APK integration map
+        uses: actions/upload-artifact@v4
+        with:
+          name: COLD-LAUNCHER-AERIX-SMALI-INSPECTION
+          path: aerix-inspection/
+          if-no-files-found: error
+          retention-days: 7
