@@ -113,6 +113,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     public ArrayAdapter<String> ingameControlsEditorArrayAdapter;
     public AdapterView.OnItemClickListener ingameControlsEditorListener;
     private GameService.LocalBinder mServiceBinder;
+    private net.kdt.pojavlaunch.music.InGameMusicPlayer mInGameMusicPlayer;
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
     private net.kdt.pojavlaunch.performance.AndroidGameStateController mGameStateController;
@@ -301,19 +302,25 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             // Menu
             // Phase 9: action cards (icon · title · subtitle · key-cap) with a
             // staggered reveal on every drawer open. Row 0 = force close (danger).
+            String[] baseGameActions = getResources().getStringArray(R.array.menu_ingame);
+            String[] gameActions = java.util.Arrays.copyOf(baseGameActions, baseGameActions.length + 1);
+            gameActions[baseGameActions.length] = "Music Player";
+            mInGameMusicPlayer = new net.kdt.pojavlaunch.music.InGameMusicPlayer(this);
             gameActionArrayAdapter = new net.kdt.pojavlaunch.ui.InGameMenuAdapter(this,
-                    getResources().getStringArray(R.array.menu_ingame),
+                    gameActions,
                     new String[]{
                             "Kill the game and return to the launcher",
                             "Live console, copy & share",
                             "Type a key the on-screen pad lacks",
                             "Resolution, gyro, mouse, gestures",
                             "Edit / move / resize on-screen controls",
-                            "Resource packs & shaders without leaving"
+                            "Resource packs & shaders without leaving",
+                            "Play local music while Minecraft is running"
                     },
                     new int[]{
                             R.drawable.ic_igm_power, R.drawable.ic_igm_terminal, R.drawable.ic_igm_keyboard,
-                            R.drawable.ic_igm_sliders, R.drawable.ic_igm_controls, R.drawable.ic_igm_packs
+                            R.drawable.ic_igm_sliders, R.drawable.ic_igm_controls, R.drawable.ic_igm_packs,
+                            android.R.drawable.ic_media_play
                     }, 0);
             setupInGameDrawerChrome();
             gameActionClickListener = (parent, view, position, id) -> {
@@ -326,6 +333,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                     case 3: openQuickSettings(); break;
                     case 4: openCustomControls(); break;
                     case 5: openResourceBrowser(); break; // user req: packs/shaders without leaving the game
+                    case 6: if (mInGameMusicPlayer != null) mInGameMusicPlayer.show(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -832,6 +840,8 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+
+        if (mInGameMusicPlayer != null && mInGameMusicPlayer.onActivityResult(requestCode, resultCode, data)) return;
 
         if (requestCode == 1 && resultCode == Activity.RESULT_OK) {
             // Reload PREF_DEFAULTCTRL_PATH
