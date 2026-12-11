@@ -50,8 +50,8 @@ jobs:
           out = Path("aerix-inspection")
           roots = list(Path("decoded").glob("smali*"))
           wanted_names = {
-              "MainActivity.smali", "GameService.smali",
-              "TopNavDock.smali", "MainMenuFragment.smali",
+              "LauncherActivity.smali", "GameActivity.smali", "GameService.smali",
+              "GameMenuAdapter.smali", "TopNavDock.smali", "MainMenuFragment.smali",
           }
           copied = []
           for root in roots:
@@ -86,8 +86,8 @@ jobs:
           )
           print("Copied", len(copied), "key Smali files")
           print("Indexed", len(inventory), "potential feature/service classes")
-          if not any(Path(x).name == "MainActivity.smali" for x in copied):
-              print("NOTICE: Original APK uses a differently named launcher activity; use manifest and class inventory to identify it.")
+          if not any(Path(x).name == "LauncherActivity.smali" for x in copied):
+              print("NOTICE: LauncherActivity class not copied; inspect manifest and class inventory.")
           print("Inspection map ready.")
           PY
 
