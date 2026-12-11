@@ -53,10 +53,12 @@ jobs:
               "LauncherActivity.smali", "GameActivity.smali", "GameService.smali",
               "GameMenuAdapter.smali", "TopNavDock.smali", "MainMenuFragment.smali",
           }
+          # Also capture the exact synthetic click-handler class referenced by
+          # GameActivity and the resource string arrays that populate its menu.
           copied = []
           for root in roots:
               for p in root.rglob("*.smali"):
-                  if p.name in wanted_names:
+                  if p.name in wanted_names or (p.name.startswith("GameActivity$ExternalSyntheticLambda") and p.suffix == ".smali"):
                       rel = p.relative_to("decoded")
                       dest = out / rel
                       dest.parent.mkdir(parents=True, exist_ok=True)
@@ -77,6 +79,15 @@ jobs:
               "\n\nPOTENTIAL FEATURE / SERVICE CLASSES:\n" + "\n".join(sorted(inventory)),
               encoding="utf-8"
           )
+
+          # Copy resource value files so menu labels and string-array indices can be mapped.
+          values_out = out / "res" / "values"
+          values_out.mkdir(parents=True, exist_ok=True)
+          for p in Path("decoded/res").glob("values*/*.xml"):
+              if p.parent.name.startswith("values"):
+                  dest = values_out / p.name
+                  if not dest.exists():
+                      shutil.copy2(p, dest)
 
           # Record original manifest declarations relevant to runtime capture,
           # playback and foreground services.
