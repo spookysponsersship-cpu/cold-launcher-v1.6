@@ -472,6 +472,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        if (mInGameMusicPlayer != null) mInGameMusicPlayer.release();
         super.onDestroy();
         net.kdt.pojavlaunch.performance.GameSessionState.clear();
         Tools.MAIN_HANDLER.removeCallbacks(mFirstFrameWatcher);
