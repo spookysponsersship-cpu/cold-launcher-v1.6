@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - aerix-features-coldlauncher
 
 permissions:
   contents: read
@@ -1204,6 +1205,10 @@ jobs:
 
           print("Home button layout transformation completed.")
           PY
+
+      - name: Add in-game Performance Monitor entry
+        run: |
+          python3 scripts/patch_aerix_dashboard.py decoded
 
       - name: Rebuild APK
         run: |
