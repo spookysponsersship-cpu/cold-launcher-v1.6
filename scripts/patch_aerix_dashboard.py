@@ -76,7 +76,8 @@ if "PerformanceDashboard;->show" not in chunk:
 
 # A self-contained dialog avoids new Android resources and leaves all original
 # menu actions intact. It reports display refresh rate, not game FPS.
-smali_dir = game.parent
+smali_dir = root / "smali_classes2/com/craftstudio/cslauncher/game"
+smali_dir.mkdir(parents=True, exist_ok=True)
 dashboard = smali_dir / "PerformanceDashboard.smali"
 dashboard.write_text(""".class public final Lcom/craftstudio/cslauncher/game/PerformanceDashboard;
 .super Ljava/lang/Object;
