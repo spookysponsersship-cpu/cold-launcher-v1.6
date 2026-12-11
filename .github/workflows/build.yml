@@ -91,42 +91,36 @@ jobs:
                           print(p.read_text(errors="replace"))
           PY
 
-      - name: Build complete COLD LAUNCHER startup intro
+      - name: Restore clean horizontal COLD LAUNCHER intro
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           res = Path("decoded/res")
           layout = res / "layout" / "view_brand_intro.xml"
           if not layout.exists():
-              raise SystemExit("Brand intro layout missing; refusing to leave old startup intro")
+              raise SystemExit("Brand intro layout missing")
           drawables = res / "drawable"
           drawables.mkdir(parents=True, exist_ok=True)
 
-          # Deeper violet halo and subtle dark radial backdrop.
           (drawables / "bg_bi_glow.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-              <gradient android:type="radial" android:gradientRadius="112dp"
-                  android:centerColor="#E06F39FF" android:endColor="#003B1768" />
+              <gradient android:type="radial" android:gradientRadius="88dp"
+                  android:centerColor="#C85F35FF" android:endColor="#003B1768" />
           </shape>
           """, encoding="utf-8")
 
-          (drawables / "bg_bi_backdrop.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <gradient android:type="radial" android:gradientRadius="520dp"
-                  android:centerX="48%" android:centerY="50%"
-                  android:centerColor="#FF171020" android:endColor="#FF050509" />
+          (drawables / "bg_bi_logo_clip.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+              <solid android:color="#FF080611" />
+              <stroke android:width="1dp" android:color="#995F35FF" />
           </shape>
           """, encoding="utf-8")
 
-          # Floating violet-to-pink glass card.
-          (drawables / "bg_bi_card.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          (drawables / "bg_bi_line.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-              <corners android:radius="22dp" />
-              <gradient android:angle="0" android:startColor="#5137A5"
-                  android:centerColor="#8050B5" android:endColor="#C34C91"
-                  android:type="linear" />
-              <stroke android:width="1dp" android:color="#77FFFFFF" />
+              <corners android:radius="2dp" />
+              <gradient android:angle="0" android:startColor="#003F1D77"
+                  android:centerColor="#FFB56BFF" android:endColor="#00FF65B5" />
           </shape>
           """, encoding="utf-8")
 
@@ -135,47 +129,9 @@ jobs:
               android:id="@id/bi_root"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:background="@drawable/bg_bi_backdrop"
+              android:background="#FF050509"
               android:clickable="true"
               android:focusable="true">
-
-              <FrameLayout
-                  android:layout_width="216dp"
-                  android:layout_height="88dp"
-                  android:layout_gravity="top|end"
-                  android:layout_marginTop="24dp"
-                  android:layout_marginEnd="24dp"
-                  android:background="@drawable/bg_bi_card"
-                  android:elevation="16dp"
-                  android:padding="12dp">
-                  <LinearLayout
-                      android:layout_width="match_parent"
-                      android:layout_height="match_parent"
-                      android:gravity="center"
-                      android:orientation="vertical">
-                      <TextView
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="BUILT FOR YOUR NEXT WORLD"
-                          android:textColor="#FFFFFFFF"
-                          android:textSize="10sp"
-                          android:textStyle="bold"
-                          android:letterSpacing="0.12" />
-                      <View
-                          android:layout_width="72dp"
-                          android:layout_height="1dp"
-                          android:layout_marginTop="8dp"
-                          android:background="#99FFFFFF" />
-                      <TextView
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:layout_marginTop="7dp"
-                          android:text="FAST  •  STABLE  •  CUSTOMIZABLE"
-                          android:textColor="#E8FFFFFF"
-                          android:textSize="8sp"
-                          android:letterSpacing="0.06" />
-                  </LinearLayout>
-              </FrameLayout>
 
               <LinearLayout
                   android:id="@id/bi_group"
@@ -185,8 +141,8 @@ jobs:
                   android:gravity="center_vertical"
                   android:orientation="horizontal">
                   <FrameLayout
-                      android:layout_width="176dp"
-                      android:layout_height="176dp">
+                      android:layout_width="156dp"
+                      android:layout_height="156dp">
                       <View
                           android:id="@id/bi_glow"
                           android:layout_width="match_parent"
@@ -194,28 +150,15 @@ jobs:
                           android:background="@drawable/bg_bi_glow" />
                       <ImageView
                           android:id="@id/bi_logo"
-                          android:layout_width="128dp"
-                          android:layout_height="128dp"
+                          android:layout_width="112dp"
+                          android:layout_height="112dp"
                           android:layout_gravity="center"
+                          android:background="@drawable/bg_bi_logo_clip"
+                          android:clipToOutline="true"
                           android:importantForAccessibility="no"
                           android:scaleType="fitCenter"
                           android:src="@drawable/ic_cs_full" />
-                      <View
-                          android:layout_width="104dp"
-                          android:layout_height="1dp"
-                          android:layout_gravity="center"
-                          android:translationX="10dp"
-                          android:translationY="-38dp"
-                          android:background="#B9DCC5FF" />
-                      <View
-                          android:layout_width="82dp"
-                          android:layout_height="1dp"
-                          android:layout_gravity="center"
-                          android:translationX="-8dp"
-                          android:translationY="42dp"
-                          android:background="#99FF8ACD" />
                   </FrameLayout>
-
                   <LinearLayout
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
@@ -227,43 +170,43 @@ jobs:
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
                           android:text="POWERED BY  •  StackPulseDevs"
-                          android:textColor="#FFD5C9E9"
+                          android:textColor="#FFD4C5F0"
                           android:textSize="11sp"
                           android:textStyle="bold"
-                          android:letterSpacing="0.16" />
+                          android:letterSpacing="0.20" />
                       <TextView
                           android:id="@id/bi_title"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
-                          android:layout_marginTop="10dp"
+                          android:layout_marginTop="8dp"
                           android:fontFamily="@font/minecraft_ten"
                           android:includeFontPadding="false"
-                          android:letterSpacing="0.045"
+                          android:letterSpacing="0.04"
                           android:text="@string/brand_short_name"
-                          android:textColor="#FFFFFFFF"
-                          android:textSize="32sp" />
+                          android:textColor="#FFF8F4FF"
+                          android:textSize="28sp" />
                       <View
                           android:id="@id/bi_line"
                           android:layout_width="match_parent"
                           android:layout_height="2dp"
-                          android:layout_marginTop="12dp"
+                          android:layout_marginTop="10dp"
                           android:background="@drawable/bg_bi_line" />
                       <TextView
                           android:id="@id/bi_version"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content"
-                          android:layout_marginTop="10dp"
+                          android:layout_marginTop="9dp"
                           android:text="@string/brand_version"
-                          android:textColor="#FFBDB1D0"
+                          android:textColor="#FFAAA0BB"
                           android:textSize="11sp"
                           android:textStyle="bold"
-                          android:letterSpacing="0.24" />
+                          android:letterSpacing="0.22" />
                   </LinearLayout>
               </LinearLayout>
           </FrameLayout>
           """
           layout.write_text(xml, encoding="utf-8")
-          print("Installed horizontal logo reveal, purple halo/scanline accents, powered-by wordmark, version line and floating gradient card.")
+          print("Restored minimal full-opaque horizontal intro; removed floating card and extra overlays.")
           PY
 
       - name: Disable runtime grey dock indicator
