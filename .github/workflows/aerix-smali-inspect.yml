@@ -52,6 +52,8 @@ jobs:
           wanted_names = {
               "LauncherActivity.smali", "GameActivity.smali", "GameService.smali",
               "GameMenuAdapter.smali", "TopNavDock.smali", "MainMenuFragment.smali",
+              "FpsCounter.smali", "SDLAudioManager.smali", "CameraVideoCapturer$MediaRecorderHandler.smali",
+              "ScreenCapturerAndroid.smali", "ScreenCapturerAndroid$1.smali", "ScreenCapturerAndroid$ExternalSyntheticLambda0.smali",
           }
           # Also capture the exact synthetic click-handler class referenced by
           # GameActivity and the resource string arrays that populate its menu.
