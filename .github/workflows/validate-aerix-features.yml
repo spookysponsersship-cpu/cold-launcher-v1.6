@@ -38,7 +38,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
-        run: ./gradlew :app_pojavlauncher:assembleDebug --no-daemon -PkeepX86=false
+        run: ./gradlew :app_pojavlauncher:assembleDebug --no-daemon -PkeepX86=false -x :app_pojavlauncher:processDebugGoogleServices
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
