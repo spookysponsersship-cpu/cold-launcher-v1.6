@@ -37,8 +37,34 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Create CI-only Google Services config
+        run: |
+          cat > app_pojavlauncher/google-services.json <<'EOF'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "cold-launcher-ci",
+              "storage_bucket": "cold-launcher-ci.invalid"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": {
+                    "package_name": "com.cslaucher.plus.debug"
+                  }
+                },
+                "api_key": [
+                  { "current_key": "CI_ONLY_NOT_A_REAL_FIREBASE_KEY" }
+                ]
+              }
+            ],
+            "configuration_version": "1"
+          }
+          EOF
+
       - name: Build debug APK
-        run: ./gradlew :app_pojavlauncher:assembleDebug --no-daemon -PkeepX86=false -x :app_pojavlauncher:processDebugGoogleServices
+        run: ./gradlew :app_pojavlauncher:assembleDebug --no-daemon -PkeepX86=false
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
