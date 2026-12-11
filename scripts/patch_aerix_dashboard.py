@@ -129,5 +129,74 @@ dashboard.write_text(""".class public final Lcom/craftstudio/cslauncher/game/Per
 .end method
 """, encoding="utf-8")
 
+
+# Add a matching Performance shortcut to the launcher Home panel. The XML
+# onClick callback resolves against the hosting LauncherActivity.
+import xml.etree.ElementTree as ET
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+ET.register_namespace("app", "http://schemas.android.com/apk/res-auto")
+ET.register_namespace("tools", "http://schemas.android.com/tools")
+
+home_layouts = sorted((root / "res").glob("layout*/fragment_right_pane_home.xml"))
+if not home_layouts:
+    raise SystemExit("Home panel layout variants not found")
+for home_path in home_layouts:
+    tree = ET.parse(home_path)
+    home_root = tree.getroot()
+    actions = None
+    for node in home_root.iter():
+        if node.get(ANDROID + "id") in ("@id/home_action_row", "@+id/home_action_row"):
+            actions = node
+            break
+    if actions is None:
+        raise SystemExit("home_action_row missing in " + str(home_path))
+    if not any(node.get(ANDROID + "id") in ("@id/cl_home_performance", "@+id/cl_home_performance")
+               for node in actions.iter()):
+        button = ET.Element("FrameLayout", {
+            ANDROID + "id": "@+id/cl_home_performance",
+            ANDROID + "layout_width": "match_parent",
+            ANDROID + "layout_height": "44dp",
+            ANDROID + "layout_marginBottom": "6dp",
+            ANDROID + "background": "@drawable/cl_edit_neon",
+            ANDROID + "clickable": "true",
+            ANDROID + "focusable": "true",
+            ANDROID + "onClick": "openPerformanceDashboard",
+            ANDROID + "contentDescription": "Open Performance settings"
+        })
+        label = ET.SubElement(button, "TextView", {
+            ANDROID + "layout_width": "match_parent",
+            ANDROID + "layout_height": "match_parent",
+            ANDROID + "gravity": "center",
+            ANDROID + "text": "PERFORMANCE",
+            ANDROID + "textColor": "#FFD2F3",
+            ANDROID + "textSize": "12sp",
+            ANDROID + "textStyle": "bold",
+            ANDROID + "letterSpacing": "0.08",
+            ANDROID + "includeFontPadding": "false"
+        })
+        children = list(actions)
+        play_index = next((i for i, child in enumerate(children)
+                           if child.get(ANDROID + "id") in ("@id/home_play_container", "@+id/home_play_container")), len(children))
+        actions.insert(play_index, button)
+    tree.write(home_path, encoding="utf-8", xml_declaration=True)
+    print("Added Home Performance shortcut:", home_path)
+
+launcher = next(root.glob("smali*/com/craftstudio/cslauncher/LauncherActivity.smali"), None)
+if launcher is None:
+    raise SystemExit("LauncherActivity.smali not found for Home callback")
+ls = launcher.read_text(encoding="utf-8")
+callback = ".method public openPerformanceDashboard(Landroid/view/View;)V"
+if callback not in ls:
+    ls += """
+.method public openPerformanceDashboard(Landroid/view/View;)V
+    .locals 0
+    invoke-static {p0}, Lcom/craftstudio/cslauncher/game/PerformanceDashboard;->show(Landroid/app/Activity;)V
+    return-void
+.end method
+"""
+    launcher.write_text(ls, encoding="utf-8")
+    print("Added Home Performance click callback to LauncherActivity.")
+
 print("Added Performance Monitor menu item and dialog.")
 print("Existing seven menu actions are preserved; refresh rate is explicitly not labelled as game FPS.")
