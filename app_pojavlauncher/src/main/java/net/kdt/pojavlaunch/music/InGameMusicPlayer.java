@@ -16,6 +16,7 @@ import java.io.IOException;
  * Lightweight local music player for the in-game drawer.
  * Uses Android's document picker, so no broad storage permission is needed.
  */
+// Native Android media player for in-game local audio.
 public final class InGameMusicPlayer {
     private static final int REQUEST_PICK_AUDIO = 7412;
     private final Activity activity;
