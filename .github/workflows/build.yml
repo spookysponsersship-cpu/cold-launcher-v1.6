@@ -1210,6 +1210,26 @@ jobs:
         run: |
           python3 scripts/patch_aerix_dashboard.py decoded
 
+      - name: Inspect SettingsPopup Dex failure context
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          roots = list(Path("decoded").glob("smali*"))
+          matches = []
+          for root in roots:
+              matches += list(root.rglob("SettingsPopup.smali"))
+          print("SETTINGS_POPUP_MATCHES:", len(matches))
+          for p in matches:
+              lines = p.read_text(errors="replace").splitlines()
+              print("FILE:", p)
+              for i, line in enumerate(lines):
+                  if line.startswith(".method") and "submitPositive()V" in line:
+                      j = i + 1
+                      while j < len(lines) and not lines[j].startswith(".end method"):
+                          j += 1
+                      print("\n".join(lines[i:min(j + 1, len(lines))]))
+          PY
+
       - name: Rebuild APK
         run: |
           java -jar apktool.jar b decoded -o unsigned.apk
