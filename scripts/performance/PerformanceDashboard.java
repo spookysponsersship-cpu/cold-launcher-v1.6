@@ -140,6 +140,14 @@ public final class PerformanceDashboard {
                 Button balancedTune=chip(a,"BALANCED RESET",false);
                 LinearLayout.LayoutParams resetLp=new LinearLayout.LayoutParams(0,dp(a,38),1);resetLp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));adaptive.addView(balancedTune,resetLp);
                 balancedTune.setOnClickListener(v->applyBalancedTune(a));
+                cardTitle(a,body,"RAM-specific smooth profiles","Choose the closest device RAM profile. Settings apply on the next game launch.");
+                LinearLayout ramProfiles=horizontal(a);body.addView(ramProfiles);
+                Button fourGb=chip(a,"4 GB · SMOOTH",false);
+                LinearLayout.LayoutParams ramLp1=new LinearLayout.LayoutParams(0,dp(a,38),1);ramLp1.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));ramProfiles.addView(fourGb,ramLp1);
+                fourGb.setOnClickListener(v->applyRamTune(a,false));
+                Button sixGb=chip(a,"6 GB · SMOOTH+",true);
+                LinearLayout.LayoutParams ramLp2=new LinearLayout.LayoutParams(0,dp(a,38),1);ramLp2.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));ramProfiles.addView(sixGb,ramLp2);
+                sixGb.setOnClickListener(v->applyRamTune(a,true));
                 infoCard(a,body,"ADAPTIVE TUNING","No CPU/GPU overclock or hidden system changes. Graphics and render scale are saved for the next game launch.");
                 rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload. Applies to the next game launch.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
             }else if("Performance".equals(current[0])){
@@ -322,6 +330,18 @@ public final class PerformanceDashboard {
         writeOptions(a,changes);
         saveRenderScale(a,scale);
         Toast.makeText(a,"Smart Auto-Tune: "+profile+" · "+scale+"% render scale · saved for next launch",Toast.LENGTH_LONG).show();
+    }
+    private static void applyRamTune(Activity a,boolean sixGb){
+        int refresh=60;
+        try{float hz=a.getWindowManager().getDefaultDisplay().getRefreshRate();if(hz>=50f)refresh=Math.min(120,Math.round(hz));}catch(Throwable ignored){}
+        int fps=sixGb?Math.min(90,refresh):Math.min(60,refresh);
+        String[] keys={"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows","maxFps","enableVsync"};
+        String[] values=sixGb
+            ?new String[]{"6","4","2","fast","false","1","false","false",String.valueOf(fps),"false"}
+            :new String[]{"4","4","0","fast","false","2","false","false",String.valueOf(fps),"false"};
+        LinkedHashMap<String,String> changes=new LinkedHashMap<>();for(int i=0;i<keys.length;i++)changes.put(keys[i],values[i]);
+        writeOptions(a,changes);int scale=sixGb?85:70;saveRenderScale(a,scale);
+        Toast.makeText(a,(sixGb?"6 GB Smooth+":"4 GB Smooth")+" profile saved · "+fps+" FPS cap · "+scale+"% render scale · next launch",Toast.LENGTH_LONG).show();
     }
     private static void applyBalancedTune(Activity a){
         LinkedHashMap<String,String> changes=new LinkedHashMap<>();
