@@ -74,62 +74,7 @@ if "PerformanceDashboard;->show" not in chunk:
     s = s[:start] + chunk + s[end:]
     game.write_text(s, encoding="utf-8")
 
-# A self-contained dialog avoids new Android resources and leaves all original
-# menu actions intact. It reports display refresh rate, not game FPS.
-smali_dir = root / "smali_classes2/com/craftstudio/cslauncher/game"
-smali_dir.mkdir(parents=True, exist_ok=True)
-dashboard = smali_dir / "PerformanceDashboard.smali"
-dashboard.write_text(""".class public final Lcom/craftstudio/cslauncher/game/PerformanceDashboard;
-.super Ljava/lang/Object;
-.source "PerformanceDashboard.java"
-
-.method public static show(Landroid/app/Activity;)V
-    .locals 5
-
-    new-instance v0, Landroid/app/AlertDialog$Builder;
-    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
-
-    const-string v1, "COLD LAUNCHER PERFORMANCE"
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-    move-result-object v0
-
-    new-instance v1, Ljava/lang/StringBuilder;
-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v2, "Display refresh rate: "
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    move-result-object v1
-
-    invoke-virtual {p0}, Landroid/app/Activity;->getWindowManager()Landroid/view/WindowManager;
-    move-result-object v2
-    invoke-interface {v2}, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
-    move-result-object v2
-    invoke-virtual {v2}, Landroid/view/Display;->getRefreshRate()F
-    move-result v3
-    invoke-static {v3}, Ljava/lang/Float;->toString(F)Ljava/lang/String;
-    move-result-object v3
-    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    move-result-object v1
-
-    const-string v2, " Hz\\n\\nGame FPS: Not yet connected to the renderer.\\nFrame-time: Not yet available.\\n"
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-    move-result-object v1
-    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
-    move-result-object v0
-
-    const-string v1, "CLOSE"
-    const/4 v2, 0x0
-    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
-    move-result-object v0
-    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
-    move-result-object v0
-    return-void
-.end method
-""", encoding="utf-8")
-
+# PerformanceDashboard is compiled from Java into classes3.dex by the workflow.
 
 # Add Performance at the far-right end of the existing bottom navigation dock.
 # Clone the final native nav item so its sizing, spacing and selector match exactly.
