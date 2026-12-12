@@ -7,7 +7,6 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
-import android.graphics.Point;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.media.MediaCodec;
@@ -129,12 +128,14 @@ public final class ScreenRecorderService extends Service {
         String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         outputFile = new File(folder, "ColdLauncher_" + stamp + ".mp4");
         muxer = new MediaMuxer(outputFile.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        virtualDisplay = projection.createVirtualDisplay("ColdLauncherRecorder", width, height, density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, inputSurface, null, null);
-        if (virtualDisplay == null) throw new IllegalStateException("Could not create display capture");
+        // Android 14+ requires a MediaProjection callback to be registered
+        // BEFORE createVirtualDisplay(); otherwise capture can fail at runtime.
         projection.registerCallback(new MediaProjection.Callback() {
             @Override public void onStop() { stopCapture(); }
         }, null);
+        virtualDisplay = projection.createVirtualDisplay("ColdLauncherRecorder", width, height, density,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, inputSurface, null, null);
+        if (virtualDisplay == null) throw new IllegalStateException("Could not create display capture");
         running = true;
         drainThread = new Thread(this::drainEncoder, "ColdLauncher-Recorder");
         drainThread.start();
