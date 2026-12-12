@@ -29,7 +29,7 @@ import android.widget.TextView;
 import java.util.Locale;
 
 public final class PerformanceDashboard {
-    private static final int BG=0xB8080A10, PANEL=0xA8151B27, PANEL2=0xB91B2432;
+    private static final int BG=0x8610141B, PANEL=0x7A151B27, PANEL2=0x8C1B2432;
     private static final int CYAN=Color.rgb(94,235,225), ORANGE=Color.rgb(255,174,61), WHITE=0xFFF0F5FA, MUTED=0xFF9BA9B8;
     private static final Handler HANDLER=new Handler(Looper.getMainLooper());
     private static final String[] TABS={"Overview","Graphics","Thermal","Tools"};
@@ -59,6 +59,7 @@ public final class PerformanceDashboard {
         LinearLayout main=new LinearLayout(a); main.setOrientation(LinearLayout.VERTICAL);
         main.setPadding(dp(a,10),dp(a,8),dp(a,10),dp(a,8));
         page.addView(main,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout rightRail=new LinearLayout(a); rightRail.setOrientation(LinearLayout.VERTICAL); rightRail.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL); rightRail.setPadding(dp(a,4),dp(a,10),dp(a,4),dp(a,8)); rightRail.setBackgroundColor(0x66101822); page.addView(rightRail,new LinearLayout.LayoutParams(dp(a,48),-1));
         LinearLayout header=new LinearLayout(a); header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=label(a,"COLD  /  PERFORMANCE",15,WHITE,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         TextView close=label(a,"✕",18,CYAN,true); close.setGravity(Gravity.CENTER);
@@ -81,8 +82,9 @@ public final class PerformanceDashboard {
             if("Overview".equals(current[0])){
                 cardTitle(a,body,"Performance profile","Choose a preset for your play session.");
                 LinearLayout profiles=horizontal(a); body.addView(profiles);
-                String[] ps={"Battery","Balanced","Performance","Turbo"};
-                for(String p:ps){ Button b=chip(a,p,p.equals(prefs.getString("profile","Balanced"))); b.setOnClickListener(v->{prefs.edit().putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
+                String[] ps={"Battery","Performance","Turbo"};
+                String selectedMode=prefs.getString("perfMode","normal");
+                for(String p:ps){ boolean active=("Battery".equals(p)&&"normal".equals(selectedMode))||("Performance".equals(p)&&"performance".equals(selectedMode))||("Turbo".equals(p)&&"maximum".equals(selectedMode)); Button b=chip(a,p,active); b.setOnClickListener(v->{String mode="Battery".equals(p)?"normal":("Turbo".equals(p)?"maximum":"performance");prefs.edit().putString("perfMode",mode).putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
                 cardTitle(a,body,"Live device monitor","Values read from Android while this page is open.");
                 LinearLayout r1=horizontal(a); body.addView(r1); metricCard(a,r1,"RAM USED",readRam(a));
                 metricCard(a,r1,"REFRESH RATE",readRefresh(a));
@@ -113,12 +115,17 @@ public final class PerformanceDashboard {
         for(String tab:TABS){ Button b=chip(a,tab,tab.equals(current[0])); b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,tab,a);render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp); }
         final String[] railTargets={"Overview","Overview","Graphics","Thermal","Tools"};
         for(int i=0;i<railItems.length;i++){ final String target=railTargets[i]; railItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,target,a);render[0].run();}); }
+        final TextView[] rightItems=new TextView[4];
+        String[] rightIcons={"⚙","♙","▦","⌁"};
+        for(int i=0;i<rightIcons.length;i++){TextView item=label(a,rightIcons[i],18,MUTED,true);item.setGravity(Gravity.CENTER);item.setBackground(shape(0x44232D3B,0x884B5968,1,dp(a,11)));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,40),dp(a,40));ip.bottomMargin=dp(a,10);rightRail.addView(item,ip);rightItems[i]=item;}
+        final String[] rightTargets={"Tools","Overview","Graphics","Thermal"};
+        for(int i=0;i<rightItems.length;i++){final String target=rightTargets[i];rightItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,target,a);render[0].run();});}
         updateNavigation(tabs,railItems,current[0],a);
         render[0].run();
         final AlertDialog dialog=new AlertDialog.Builder(a).create();
         dialog.setView(page,0,0,0,0);
         close.setOnClickListener(v->dialog.dismiss());
-        dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.46f;w.setAttributes(at);}});
+        dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.22f;w.setAttributes(at);}});
         dialog.setOnDismissListener(d->HANDLER.removeCallbacksAndMessages(dialog));
         dialog.show();
         final Runnable updater=new Runnable(){public void run(){if(!dialog.isShowing()||a.isFinishing())return;if("Overview".equals(current[0]))render[0].run();HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1500);}};
