@@ -26,6 +26,7 @@ import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.Locale;
 
 public final class PerformanceDashboard {
@@ -178,7 +179,7 @@ public final class PerformanceDashboard {
                 a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();
                 if("render_distance".equals(key))writeOption(a,"renderDistance",value);
                 if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
-                if("graphics_quality".equals(key))writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");
+                if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"1":"0");}
                 for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
             });
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,32),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);
@@ -202,7 +203,7 @@ public final class PerformanceDashboard {
         return fallback;
     }
     private static void writeOption(Activity a,String key,String value){
-        if(a.getClass().getName().toLowerCase(Locale.ROOT).contains("gameactivity"))return;
+        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")||activityName.contains("mainactivity")){Toast.makeText(a,"Return to the launcher to change Minecraft graphics options.",Toast.LENGTH_SHORT).show();return;}
         File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");
         BufferedReader r=null;LinkedHashMap<String,String> values=new LinkedHashMap<>();boolean found=false;
         try{
