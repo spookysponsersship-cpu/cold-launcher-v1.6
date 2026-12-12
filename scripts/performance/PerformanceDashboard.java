@@ -276,13 +276,28 @@ public final class PerformanceDashboard {
         b.setOnClickListener(v->{LinkedHashMap<String,String> changes=new LinkedHashMap<>();for(int i=0;i<keys.length;i++)changes.put(keys[i],values[i]);writeOptions(a,changes);Toast.makeText(a,name+" preset saved for next launch",Toast.LENGTH_SHORT).show();});
     }
     private static void writeOptions(Activity a,Map<String,String> changes){
-        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")){Toast.makeText(a,"Close Minecraft before changing graphics options.",Toast.LENGTH_SHORT).show();return;}
+        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);
+        if(activityName.contains("gameactivity")){Toast.makeText(a,"Close Minecraft before changing graphics options.",Toast.LENGTH_SHORT).show();return;}
         File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");BufferedReader r=null;
         try{
-            LinkedHashMap<String,String> values=new LinkedHashMap<>();if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0)values.put("\\u0000raw"+values.size(),line);else values.put(line.substring(0,ix),line.substring(ix+1));}}
-            for(Map.Entry<String,String> e:changes.entrySet())values.put(e.getKey(),e.getValue());
-            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet()){if(e.getKey().startsWith("\\u0000raw"))data.append(e.getValue());else data.append(e.getKey()).append(':').append(e.getValue());data.append('\\n');}out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
-            if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
+            if(!dir.exists()&&!dir.mkdirs())throw new java.io.IOException("Game directory unavailable");
+            ArrayList<String> output=new ArrayList<>();HashSet<String> written=new HashSet<>();
+            if(f.isFile()){
+                r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;
+                while((line=r.readLine())!=null){
+                    int ix=line.indexOf(':');
+                    if(ix<=0){output.add(line);continue;}
+                    String key=line.substring(0,ix);
+                    if(changes.containsKey(key)){if(written.add(key))output.add(key+":"+changes.get(key));}
+                    else output.add(line);
+                }
+            }
+            for(Map.Entry<String,String> e:changes.entrySet())if(written.add(e.getKey()))output.add(e.getKey()+":"+e.getValue());
+            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();
+            for(String line:output)data.append(line).append('\n');
+            out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
+            if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");
+            if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
         }catch(Throwable t){try{tmp.delete();}catch(Throwable ignored){}Toast.makeText(a,"Could not save game options: "+t.getClass().getSimpleName(),Toast.LENGTH_SHORT).show();}
         finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
     }
@@ -307,15 +322,7 @@ public final class PerformanceDashboard {
         return fallback;
     }
     private static void writeOption(Activity a,String key,String value){
-        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")){Toast.makeText(a,"Close Minecraft before changing its graphics options.",Toast.LENGTH_SHORT).show();return;}
-        File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");
-        BufferedReader r=null;LinkedHashMap<String,String> values=new LinkedHashMap<>();boolean found=false;
-        try{
-            if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0){values.put("\\u0000raw"+values.size(),line);continue;}String k=line.substring(0,ix);if(k.equals(key)){values.put(k,value);found=true;}else values.put(k,line.substring(ix+1));}}
-            if(!found)values.put(key,value);
-            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet()){if(e.getKey().startsWith("\\u0000raw"))data.append(e.getValue());else data.append(e.getKey()).append(':').append(e.getValue());data.append('\n');}out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
-            if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
-        }catch(Throwable ignored){try{tmp.delete();}catch(Throwable ignored2){}}finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
+        LinkedHashMap<String,String> change=new LinkedHashMap<>();change.put(key,value);writeOptions(a,change);
     }
     private static int readLiveFps(){
         try{Class<?> c=Class.forName("net.kdt.pojavlaunch.utils.FpsCounter");Object v=c.getMethod("getFps").invoke(null);return v instanceof Integer?(Integer)v:-1;}catch(Throwable ignored){return -1;}
