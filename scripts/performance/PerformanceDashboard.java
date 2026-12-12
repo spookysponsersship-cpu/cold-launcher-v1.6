@@ -83,6 +83,7 @@ public final class PerformanceDashboard {
 
         final String[] current={"Styles"};
         final TextView[] rightItems=new TextView[4];
+        final TextView[] liveFpsValue={null},liveFrameValue={null},liveThermalValue={null};
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
@@ -129,9 +130,10 @@ public final class PerformanceDashboard {
                 String mode=prefs.getString("perfMode","normal");String[] names={"Balanced","Performance","Maximum"};String[] keys={"normal","performance","maximum"};
                 for(int i=0;i<names.length;i++){final String k=keys[i];Button b=chip(a,names[i],k.equals(mode));b.setOnClickListener(v->{prefs.edit().putString("perfMode",k).apply();a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putString("perfMode",k).apply();render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,38),1);bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3));modes.addView(b,bp);}
                 infoCard(a,body,"CURRENT PROFILE",mode.toUpperCase(Locale.ROOT));
-                int fps=readLiveFps();infoCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
-                infoCard(a,body,"FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
-                infoCard(a,body,"THERMAL",readStaticMethod("net.kdt.pojavlaunch.performance.ThermalGovernor","current","Not available in this APK"));
+                int fps=readLiveFps();
+                liveFpsValue[0]=infoValueCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
+                liveFrameValue[0]=infoValueCard(a,body,"FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                liveThermalValue[0]=infoValueCard(a,body,"THERMAL",readThermalGovernor(a));
                 infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
                 infoCard(a,body,"SAFETY","No root access, CPU/GPU overclock, or fake FPS readings.");
             }else if("Java".equals(current[0])){
@@ -171,7 +173,16 @@ public final class PerformanceDashboard {
         dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.22f;w.setAttributes(at);}});
         dialog.setOnDismissListener(d->HANDLER.removeCallbacksAndMessages(dialog));
         dialog.show();
-        final Runnable updater=new Runnable(){public void run(){if(!dialog.isShowing()||a.isFinishing())return;if("Overview".equals(current[0]))render[0].run();HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1500);}};
+        final Runnable updater=new Runnable(){public void run(){
+            if(!dialog.isShowing()||a.isFinishing())return;
+            if("Performance".equals(current[0])){
+                int fps=readLiveFps();
+                if(liveFpsValue[0]!=null)liveFpsValue[0].setText(fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
+                if(liveFrameValue[0]!=null)liveFrameValue[0].setText(fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                if(liveThermalValue[0]!=null)liveThermalValue[0].setText(readThermalGovernor(a));
+            }
+            HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1000);
+        }};
         HANDLER.postAtTime(updater,dialog,android.os.SystemClock.uptimeMillis()+1500);
     }
 
@@ -195,7 +206,9 @@ public final class PerformanceDashboard {
         }
     }
     private static void cardTitle(Activity a,LinearLayout root,String title,String desc){TextView t=label(a,title,13,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,7);root.addView(t,p);TextView d=label(a,desc,9,MUTED,false);root.addView(d);}
-    private static void infoCard(Activity a,LinearLayout root,String title,String value){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,4);c.addView(v,p);}
+    private static void infoCard(Activity a,LinearLayout root,String title,String value){infoValueCard(a,root,title,value);}
+    private static TextView infoValueCard(Activity a,LinearLayout root,String title,String value){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,4);c.addView(v,p);return v;}
+    private static String readThermalGovernor(Activity a){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.ThermalGovernor");Object v=c.getMethod("describe",Context.class).invoke(null,a);return String.valueOf(v);}catch(Throwable ignored){return readThermal(a);}}
     private static void metricCard(Activity a,LinearLayout row,String title,String value){LinearLayout c=card(a);row.addView(c,new LinearLayout.LayoutParams(0,dp(a,64),1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-1);c.setPadding(dp(a,8),dp(a,6),dp(a,6),dp(a,5));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,5);c.addView(v,vp);}
     private static void optionSwitch(Activity a,LinearLayout root,String title,String desc,String key,boolean def){
         LinearLayout c=card(a);root.addView(c,cardLp(a));LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);
@@ -241,7 +254,7 @@ public final class PerformanceDashboard {
                 if("mipmap_levels".equals(key))writeOption(a,"mipmapLevels",value);
                 if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
                 if("particles_level".equals(key))writeOption(a,"particles","Minimal".equals(value)?"0":("Decreased".equals(value)?"1":"2"));
-                if("java_ram".equals(key)){try{a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putInt("allocation",Integer.parseInt(value)).apply();}catch(Throwable ignored){}}
+                if("java_ram".equals(key)){try{int mb=Integer.parseInt(value);a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putInt("allocation",mb).apply();Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getField("PREF_RAM_ALLOCATION").setInt(null,mb);}catch(Throwable ignored){}}
                 if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"fancy":"fast");}
                 for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
             });
@@ -282,7 +295,7 @@ public final class PerformanceDashboard {
         android.content.SharedPreferences p=a.getSharedPreferences(prefName,Context.MODE_PRIVATE);int current=p.getInt(key,def);
         TextView value=label(a,current+"%",10,CYAN,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,4);c.addView(value,vp);
         SeekBar bar=new SeekBar(a);bar.setMax((max-min)/step);bar.setProgress(Math.max(0,Math.min(bar.getMax(),(current-min)/step)));c.addView(bar,new LinearLayout.LayoutParams(-1,dp(a,30)));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){int v=min+n*step;value.setText(v+"%");if(user)p.edit().putInt(key,v).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){int v=min+n*step;value.setText(v+"%");if(user){p.edit().putInt(key,v).apply();if("resolutionRatio".equals(key)){try{Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getField("PREF_SCALE_FACTOR").setFloat(null,v/100f);}catch(Throwable ignored){}}}}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
     }
     private static void applyPanelStyle(LinearLayout page,String style){
         // Keep the opaque base and wallpaper layer intact; styles are expressed by the cards and accents.
