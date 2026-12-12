@@ -207,7 +207,7 @@ public final class PerformanceDashboard {
         if("render_distance".equals(key))selected=readOption(a,"renderDistance",def);
         if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
         if("graphics_quality".equals(key)){String g=readOption(a,"graphicsMode","fast");selected=("fancy".equalsIgnoreCase(g)||"fabulous".equalsIgnoreCase(g)||"true".equalsIgnoreCase(readOption(a,"fancyGraphics","false")))?"Fancy":"Fast";}
-        if("particles_level".equals(key)){String p=readOption(a,"particles","all");selected=("minimal".equalsIgnoreCase(p)||"0".equals(p))?"Minimal":(("decreased".equalsIgnoreCase(p)||"1".equals(p))?"Decreased":"All");}
+        if("particles_level".equals(key)){String particleValue=readOption(a,"particles","all");selected=("minimal".equalsIgnoreCase(particleValue)||"0".equals(particleValue))?"Minimal":(("decreased".equalsIgnoreCase(particleValue)||"1".equals(particleValue))?"Decreased":"All");}
         if("java_ram".equals(key))selected=String.valueOf(a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024));
         for(String value:values){
             Button b=chip(a,value,value.equals(selected));
