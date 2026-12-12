@@ -132,6 +132,15 @@ public final class PerformanceDashboard {
                 addPresetButton(a,presets,"Battery Saver",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"4","4","0","fast","false","2","false","false"});
                 addPresetButton(a,presets,"Balanced",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"8","6","2","fast","false","1","false","false"});
                 addPresetButton(a,presets,"FPS Focus",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"6","4","0","fast","false","2","false","false"});
+                cardTitle(a,body,"Advanced adaptive tuning","Chooses a conservative profile from available RAM, Android battery saver and live thermal status. Applies before the next launch.");
+                LinearLayout adaptive=horizontal(a);body.addView(adaptive);
+                Button autoTune=chip(a,"SMART AUTO-TUNE",true);
+                LinearLayout.LayoutParams autoLp=new LinearLayout.LayoutParams(0,dp(a,38),1);autoLp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));adaptive.addView(autoTune,autoLp);
+                autoTune.setOnClickListener(v->applySmartTune(a));
+                Button balancedTune=chip(a,"BALANCED RESET",false);
+                LinearLayout.LayoutParams resetLp=new LinearLayout.LayoutParams(0,dp(a,38),1);resetLp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));adaptive.addView(balancedTune,resetLp);
+                balancedTune.setOnClickListener(v->applyBalancedTune(a));
+                infoCard(a,body,"ADAPTIVE TUNING","No CPU/GPU overclock or hidden system changes. Graphics and render scale are saved for the next game launch.");
                 rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload. Applies to the next game launch.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
             }else if("Performance".equals(current[0])){
                 cardTitle(a,body,"Performance profile","Applied by the launcher when the next Minecraft session starts.");
@@ -293,6 +302,38 @@ public final class PerformanceDashboard {
             });
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,32),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);
         }
+    }
+    private static void applySmartTune(Activity a){
+        long totalMb=0L;
+        try{ActivityManager.MemoryInfo info=new ActivityManager.MemoryInfo();((ActivityManager)a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(info);totalMb=info.totalMem/1048576L;}catch(Throwable ignored){}
+        boolean saver=false,hot=false;
+        try{saver=((PowerManager)a.getSystemService(Context.POWER_SERVICE)).isPowerSaveMode();}catch(Throwable ignored){}
+        if(Build.VERSION.SDK_INT>=29){try{int status=((PowerManager)a.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus();hot=status>=3;}catch(Throwable ignored){}}
+        String[] keys={"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows","maxFps"};
+        String[] values;int scale;String profile;
+        if(totalMb>0L&&totalMb<=4096L||saver||hot){
+            values=new String[]{"4","4","0","fast","false","2","false","false","60"};scale=70;profile="Conservative";
+        }else if(totalMb>0L&&totalMb<=6144L){
+            values=new String[]{"6","4","2","fast","false","1","false","false","60"};scale=85;profile="FPS Focus";
+        }else{
+            values=new String[]{"8","6","4","fast","false","1","false","false","90"};scale=100;profile="Balanced";
+        }
+        LinkedHashMap<String,String> changes=new LinkedHashMap<>();for(int i=0;i<keys.length;i++)changes.put(keys[i],values[i]);
+        writeOptions(a,changes);
+        saveRenderScale(a,scale);
+        Toast.makeText(a,"Smart Auto-Tune: "+profile+" · "+scale+"% render scale · saved for next launch",Toast.LENGTH_LONG).show();
+    }
+    private static void applyBalancedTune(Activity a){
+        LinkedHashMap<String,String> changes=new LinkedHashMap<>();
+        changes.put("renderDistance","8");changes.put("simulationDistance","6");changes.put("mipmapLevels","2");
+        changes.put("graphicsMode","fast");changes.put("fancyGraphics","false");changes.put("particles","1");
+        changes.put("clouds","false");changes.put("entityShadows","false");changes.put("maxFps","90");
+        writeOptions(a,changes);saveRenderScale(a,100);
+        Toast.makeText(a,"Balanced settings restored for next launch.",Toast.LENGTH_SHORT).show();
+    }
+    private static void saveRenderScale(Activity a,int scale){
+        a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putInt("resolutionRatio",scale).apply();
+        try{Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getField("PREF_SCALE_FACTOR").setFloat(null,scale/100f);}catch(Throwable ignored){}
     }
     private static void addPresetButton(Activity a,LinearLayout row,String name,String[] keys,String[] values){
         Button b=chip(a,name,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,34),1);lp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));row.addView(b,lp);
