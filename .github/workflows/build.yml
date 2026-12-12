@@ -1217,9 +1217,10 @@ jobs:
           mkdir -p performance-classes performance-dex
           javac -source 8 -target 8 -classpath "$ANDROID_JAR" \
             -d performance-classes scripts/performance/PerformanceDashboard.java
+          jar cf performance-classes.jar -C performance-classes .
           "$ANDROID_HOME/build-tools/35.0.0/d8" \
             --min-api 21 --lib "$ANDROID_JAR" \
-            --output performance-dex performance-classes
+            --output performance-dex performance-classes.jar
           test -s performance-dex/classes.dex
           cp performance-dex/classes.dex decoded/classes3.dex
           echo "Neon Performance Center compiled into classes3.dex"
