@@ -34,7 +34,7 @@ public final class PerformanceDashboard {
     private static final int BG=0x8610141B, PANEL=0x7A151B27, PANEL2=0x8C1B2432;
     private static final int CYAN=Color.rgb(94,235,225), ORANGE=Color.rgb(255,174,61), WHITE=0xFFF0F5FA, MUTED=0xFF9BA9B8;
     private static final Handler HANDLER=new Handler(Looper.getMainLooper());
-    private static final String[] TABS={"Overview","Graphics","Thermal","Tools"};
+    private static final String[] TABS={"Styles","Renderer","Game","Performance","Java","Wallpapers","Launcher"};
     private PerformanceDashboard(){}
 
     public static void show(final Activity a){
@@ -42,6 +42,7 @@ public final class PerformanceDashboard {
         final android.content.SharedPreferences prefs=a.getSharedPreferences("cl_performance",Context.MODE_PRIVATE);
         final LinearLayout page=new LinearLayout(a); page.setOrientation(LinearLayout.HORIZONTAL);
         page.setBackgroundColor(BG);
+        applyWallpaper(a,page,prefs.getString("wallpaper","bg_hero_minecraft"));
         LinearLayout rail=new LinearLayout(a); rail.setOrientation(LinearLayout.VERTICAL);
         rail.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL); rail.setPadding(dp(a,4),dp(a,10),dp(a,4),dp(a,8));
         rail.setBackgroundColor(0xFF0D131D);
