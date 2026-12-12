@@ -310,11 +310,13 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                             "Type a key the on-screen pad lacks",
                             "Resolution, gyro, mouse, gestures",
                             "Edit / move / resize on-screen controls",
-                            "Resource packs & shaders without leaving"
+                            "Resource packs & shaders without leaving",
+                            "Capture gameplay to an MP4 video"
                     },
                     new int[]{
                             R.drawable.ic_igm_power, R.drawable.ic_igm_terminal, R.drawable.ic_igm_keyboard,
-                            R.drawable.ic_igm_sliders, R.drawable.ic_igm_controls, R.drawable.ic_igm_packs
+                            R.drawable.ic_igm_sliders, R.drawable.ic_igm_controls, R.drawable.ic_igm_packs,
+                            R.drawable.ic_igm_terminal
                     }, 0);
             setupInGameDrawerChrome();
             gameActionClickListener = (parent, view, position, id) -> {
