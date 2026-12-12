@@ -79,6 +79,7 @@ public final class PerformanceDashboard {
         main.addView(bodyScroll,new LinearLayout.LayoutParams(-1,0,1));
 
         final String[] current={"Styles"};
+        final TextView[] rightItems=new TextView[4];
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
@@ -141,7 +142,6 @@ public final class PerformanceDashboard {
         for(String tab:TABS){Button b=chip(a,tab,tab.equals(current[0]));b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,rightItems,tab,a);render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp);}
         final String[] railTargets={"Styles","Renderer","Game","Performance","Java"};
         for(int i=0;i<railItems.length;i++){final String target=railTargets[i];railItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,rightItems,target,a);render[0].run();});}
-        final TextView[] rightItems=new TextView[4];
         String[] rightIcons={"☕","▧","⚙","♨"};
         for(int i=0;i<rightIcons.length;i++){TextView item=label(a,rightIcons[i],18,MUTED,true);item.setGravity(Gravity.CENTER);item.setBackground(shape(0x44232D3B,0x884B5968,1,dp(a,11)));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,40),dp(a,40));ip.bottomMargin=dp(a,10);rightRail.addView(item,ip);rightItems[i]=item;}
         final String[] rightTargets={"Java","Wallpapers","Launcher","Performance"};
@@ -158,15 +158,21 @@ public final class PerformanceDashboard {
         HANDLER.postAtTime(updater,dialog,android.os.SystemClock.uptimeMillis()+1500);
     }
 
-    private static void updateNavigation(LinearLayout tabs,TextView[] railItems,String selected,Activity a){
+    private static void updateNavigation(LinearLayout tabs,TextView[] railItems,TextView[] rightItems,String selected,Activity a){
         for(int i=0;i<tabs.getChildCount();i++){
             Button b=(Button)tabs.getChildAt(i); boolean on=b.getText().toString().equals(selected);
             b.setBackground(shape(on?0xCC15323A:0x77232D3B,on?CYAN:0x994B5968,1,dp(a,16)));
             b.setTextColor(on?CYAN:WHITE);
         }
-        String[] targets={"Overview","Overview","Graphics","Thermal","Tools"};
-        for(int i=1;i<railItems.length;i++){
+        String[] targets={"Styles","Renderer","Game","Performance","Java"};
+        for(int i=0;i<railItems.length;i++){
             boolean on=targets[i].equals(selected); TextView item=railItems[i];
+            item.setTextColor(on?CYAN:MUTED);
+            item.setBackground(shape(on?0xCC15323A:0x44232D3B,on?CYAN:0x884B5968,1,dp(a,11)));
+        }
+        String[] rightTargets={"Java","Wallpapers","Launcher","Performance"};
+        for(int i=0;i<rightItems.length;i++){
+            boolean on=rightTargets[i].equals(selected);TextView item=rightItems[i];
             item.setTextColor(on?CYAN:MUTED);
             item.setBackground(shape(on?0xCC15323A:0x44232D3B,on?CYAN:0x884B5968,1,dp(a,11)));
         }
@@ -182,11 +188,13 @@ public final class PerformanceDashboard {
         boolean initial=a.getSharedPreferences("cl_performance",0).getBoolean(key,def);
         if("vsync".equals(key))initial="true".equals(readOption(a,"enableVsync","false"));
         if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
+        if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
         sw.setChecked(initial);
         sw.setOnCheckedChangeListener((v,on)->{
             a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply();
             if("vsync".equals(key))writeOption(a,"enableVsync",on?"true":"false");
             if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
+            if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();
         });row.addView(sw);
     }
     private static void optionCard(Activity a,LinearLayout root,String title,String desc,String[] values,String key,String def){
@@ -196,6 +204,8 @@ public final class PerformanceDashboard {
         if("render_distance".equals(key))selected=readOption(a,"renderDistance",def);
         if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
         if("graphics_quality".equals(key))selected="true".equals(readOption(a,"fancyGraphics","false"))?"Fancy":"Fast";
+        if("particles_level".equals(key)){String p=readOption(a,"particles","2");selected="0".equals(p)?"Minimal":("1".equals(p)?"Decreased":"All");}
+        if("java_ram".equals(key))selected=String.valueOf(a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024));
         for(String value:values){
             Button b=chip(a,value,value.equals(selected));
             b.setOnClickListener(v->{
@@ -212,9 +222,7 @@ public final class PerformanceDashboard {
         try{
             Class<?> profiles=Class.forName("net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles");
             Object profile=profiles.getMethod("getCurrentProfile").invoke(null);
-            Class<?> tools=Class.forName("net.kdt.pojavlaunch.Tools");
-            Object dir=tools.getMethod("getGameDirPath",profile.getClass()).invoke(null,profile);
-            if(dir instanceof File)return (File)dir;
+            if(profile!=null){Object dir=profile.getClass().getMethod("resolveGameDir").invoke(profile);if(dir instanceof File)return (File)dir;}
         }catch(Throwable ignored){}
         try{File root=a.getExternalFilesDir(null);if(root!=null)return new File(root,".minecraft");}catch(Throwable ignored){}
         return new File(android.os.Environment.getExternalStorageDirectory(),"games/Amethyst/.minecraft");
@@ -238,6 +246,31 @@ public final class PerformanceDashboard {
     }
     private static int readLiveFps(){
         try{Class<?> c=Class.forName("net.kdt.pojavlaunch.utils.FpsCounter");Object v=c.getMethod("getFps").invoke(null);return v instanceof Integer?(Integer)v:-1;}catch(Throwable ignored){return -1;}
+    }
+    private static void rangeCard(Activity a,LinearLayout root,String title,String desc,int min,int max,int step,String key,int def,String prefName){
+        LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,11,WHITE,true));c.addView(label(a,desc,8,MUTED,false));
+        android.content.SharedPreferences p=a.getSharedPreferences(prefName,Context.MODE_PRIVATE);int current=p.getInt(key,def);
+        TextView value=label(a,current+"%",10,CYAN,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,4);c.addView(value,vp);
+        SeekBar bar=new SeekBar(a);bar.setMax((max-min)/step);bar.setProgress(Math.max(0,Math.min(bar.getMax(),(current-min)/step)));c.addView(bar,new LinearLayout.LayoutParams(-1,dp(a,30)));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){int v=min+n*step;value.setText(v+"%");if(user)p.edit().putInt(key,v).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+    }
+    private static void applyWallpaper(Activity a,LinearLayout page,String name){
+        if("none".equals(name)){page.setBackgroundColor(BG);return;}
+        int id=a.getResources().getIdentifier(name,"drawable",a.getPackageName());
+        if(id==0){page.setBackgroundColor(BG);return;}
+        try{android.graphics.drawable.Drawable d=a.getResources().getDrawable(id).mutate();d.setAlpha(105);page.setBackground(d);}catch(Throwable t){page.setBackgroundResource(id);}
+    }
+    private static String readStaticString(String className,String field,String fallback){
+        try{Object v=Class.forName(className).getField(field).get(null);return v==null?fallback:String.valueOf(v);}catch(Throwable ignored){return fallback;}
+    }
+    private static String readStaticMethod(String className,String method,String fallback){
+        try{Object v=Class.forName(className).getMethod(method).invoke(null);return v==null?fallback:String.valueOf(v);}catch(Throwable ignored){return fallback;}
+    }
+    private static String readDeviceField(String field,String fallback){
+        try{Object d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability").getMethod("current").invoke(null);Object v=d.getClass().getField(field).get(d);return v==null?fallback:String.valueOf(v);}catch(Throwable ignored){return fallback;}
+    }
+    private static String readPolicyDescription(Activity a){
+        try{Class<?> p=Class.forName("net.kdt.pojavlaunch.performance.PerformancePolicy");Class<?> mc=Class.forName("net.kdt.pojavlaunch.performance.McContext");Object policy=p.getMethod("resolve",Context.class,android.content.SharedPreferences.class,mc).invoke(null,a,a.getSharedPreferences("cslauncher_settings",0),null);return String.valueOf(p.getMethod("describe").invoke(policy));}catch(Throwable ignored){return "Policy details are unavailable in this APK build.";}
     }
     private static LinearLayout card(Activity a){LinearLayout c=new LinearLayout(a);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(a,9),dp(a,7),dp(a,9),dp(a,7));c.setBackground(shape(PANEL2,0xFF344353,1,dp(a,11)));return c;}
     private static LinearLayout.LayoutParams cardLp(Activity a){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,5);return p;}
