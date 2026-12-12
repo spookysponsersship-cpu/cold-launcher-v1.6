@@ -88,7 +88,10 @@ public final class PerformanceDashboard {
                 LinearLayout r1=horizontal(a);body.addView(r1);metricCard(a,r1,"RAM USED",readRam(a));metricCard(a,r1,"DISPLAY",readRefresh(a));
                 LinearLayout r2=horizontal(a);body.addView(r2);metricCard(a,r2,"THERMAL",readThermal(a));metricCard(a,r2,"BATTERY",readBatteryTemp(a));
                 cardTitle(a,body,"Interface style","Compact translucent cards, cyan toggles and orange selections.");
-                optionCard(a,body,"Panel style","Choose the dashboard surface.",new String[]{"Midnight","Frost","Aurora"},"panel_style","Midnight");
+                LinearLayout styles=horizontal(a);body.addView(styles);
+                String panel=prefs.getString("panel_style","Midnight");String[] styleNames={"Midnight","Frost","Aurora"};
+                for(String st:styleNames){Button b=chip(a,st,st.equals(panel));b.setOnClickListener(v->{prefs.edit().putString("panel_style",st).apply();applyPanelStyle(page,st);render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,34),1);bp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,3));styles.addView(b,bp);}
+                applyPanelStyle(page,panel);
                 infoCard(a,body,"WALLPAPER","Choose the Wallpapers tab to change the background.");
             }else if("Renderer".equals(current[0])){
                 cardTitle(a,body,"Renderer & GPU","Device information and renderer availability.");
@@ -186,13 +189,13 @@ public final class PerformanceDashboard {
         tx.addView(label(a,title,11,WHITE,true));tx.addView(label(a,desc,8,MUTED,false));
         Switch sw=new Switch(a);sw.setButtonTintList(null);
         boolean initial=a.getSharedPreferences("cl_performance",0).getBoolean(key,def);
-        if("vsync".equals(key))initial="true".equals(readOption(a,"enableVsync","false"));
+        if("vsync".equals(key))initial="true".equals(readOption(a,"vsync","false"));
         if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
         if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
         sw.setChecked(initial);
         sw.setOnCheckedChangeListener((v,on)->{
             a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply();
-            if("vsync".equals(key))writeOption(a,"enableVsync",on?"true":"false");
+            if("vsync".equals(key))writeOption(a,"vsync",on?"true":"false");
             if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
             if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();
         });row.addView(sw);
@@ -203,8 +206,8 @@ public final class PerformanceDashboard {
         String selected=a.getSharedPreferences("cl_performance",0).getString(key,def);
         if("render_distance".equals(key))selected=readOption(a,"renderDistance",def);
         if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
-        if("graphics_quality".equals(key))selected="true".equals(readOption(a,"fancyGraphics","false"))?"Fancy":"Fast";
-        if("particles_level".equals(key)){String p=readOption(a,"particles","2");selected="0".equals(p)?"Minimal":("1".equals(p)?"Decreased":"All");}
+        if("graphics_quality".equals(key)){String g=readOption(a,"graphicsMode","fast");selected=("fancy".equalsIgnoreCase(g)||"fabulous".equalsIgnoreCase(g)||"true".equalsIgnoreCase(readOption(a,"fancyGraphics","false")))?"Fancy":"Fast";}
+        if("particles_level".equals(key)){String p=readOption(a,"particles","all");selected=("minimal".equalsIgnoreCase(p)||"0".equals(p))?"Minimal":(("decreased".equalsIgnoreCase(p)||"1".equals(p))?"Decreased":"All");}
         if("java_ram".equals(key))selected=String.valueOf(a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024));
         for(String value:values){
             Button b=chip(a,value,value.equals(selected));
@@ -212,7 +215,7 @@ public final class PerformanceDashboard {
                 a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();
                 if("render_distance".equals(key))writeOption(a,"renderDistance",value);
                 if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
-                if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"1":"0");}
+                if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"fancy":"fast");}
                 for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
             });
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,32),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);
@@ -234,7 +237,7 @@ public final class PerformanceDashboard {
         return fallback;
     }
     private static void writeOption(Activity a,String key,String value){
-        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")||activityName.contains("mainactivity")){Toast.makeText(a,"Return to the launcher to change Minecraft graphics options.",Toast.LENGTH_SHORT).show();return;}
+        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")){Toast.makeText(a,"Close Minecraft before changing its graphics options.",Toast.LENGTH_SHORT).show();return;}
         File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");
         BufferedReader r=null;LinkedHashMap<String,String> values=new LinkedHashMap<>();boolean found=false;
         try{
@@ -253,6 +256,11 @@ public final class PerformanceDashboard {
         TextView value=label(a,current+"%",10,CYAN,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,4);c.addView(value,vp);
         SeekBar bar=new SeekBar(a);bar.setMax((max-min)/step);bar.setProgress(Math.max(0,Math.min(bar.getMax(),(current-min)/step)));c.addView(bar,new LinearLayout.LayoutParams(-1,dp(a,30)));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){int v=min+n*step;value.setText(v+"%");if(user)p.edit().putInt(key,v).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
+    }
+    private static void applyPanelStyle(LinearLayout page,String style){
+        if("Frost".equals(style))page.setBackgroundColor(0xB81B2935);
+        else if("Aurora".equals(style))page.setBackgroundColor(0xB8142028);
+        else if(page.getBackground()==null)page.setBackgroundColor(BG);
     }
     private static void applyWallpaper(Activity a,LinearLayout page,String name){
         if("none".equals(name)){page.setBackgroundColor(BG);return;}
