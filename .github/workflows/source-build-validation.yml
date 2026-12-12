@@ -118,3 +118,5 @@ jobs:
           path: app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk
           if-no-files-found: error
           retention-days: 7
+
+# Re-run source validation after restoring the two missing Java resources.
