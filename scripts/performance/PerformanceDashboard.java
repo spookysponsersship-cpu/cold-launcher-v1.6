@@ -14,6 +14,9 @@ import android.os.PowerManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -31,7 +34,7 @@ import java.io.*;
 import java.util.*;
 
 public final class PerformanceDashboard {
-    private static final int BG=0x8610141B, PANEL=0x7A151B27, PANEL2=0x8C1B2432;
+    private static final int BG=0xFF141B27, PANEL=0xE51A2431, PANEL2=0xEE1B2635;
     private static final int CYAN=Color.rgb(94,235,225), ORANGE=Color.rgb(255,174,61), WHITE=0xFFF0F5FA, MUTED=0xFF9BA9B8;
     private static final Handler HANDLER=new Handler(Looper.getMainLooper());
     private static final String[] TABS={"Styles","Renderer","Game","Performance","Java","Wallpapers","Launcher"};
@@ -282,15 +285,19 @@ public final class PerformanceDashboard {
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){public void onProgressChanged(SeekBar b,int n,boolean user){int v=min+n*step;value.setText(v+"%");if(user)p.edit().putInt(key,v).apply();}public void onStartTrackingTouch(SeekBar b){}public void onStopTrackingTouch(SeekBar b){}});
     }
     private static void applyPanelStyle(LinearLayout page,String style){
-        if("Frost".equals(style))page.setBackgroundColor(0xB81B2935);
-        else if("Aurora".equals(style))page.setBackgroundColor(0xB8142028);
-        else if(page.getBackground()==null)page.setBackgroundColor(BG);
+        // Keep the opaque base and wallpaper layer intact; styles are expressed by the cards and accents.
+        page.setBackground(page.getBackground());
     }
     private static void applyWallpaper(Activity a,LinearLayout page,String name){
-        if("none".equals(name)){page.setBackgroundColor(BG);return;}
+        Drawable base=new ColorDrawable(0xFF141B27);
+        if("none".equals(name)){page.setBackground(base);return;}
         int id=a.getResources().getIdentifier(name,"drawable",a.getPackageName());
-        if(id==0){page.setBackgroundColor(BG);return;}
-        try{android.graphics.drawable.Drawable d=a.getResources().getDrawable(id).mutate();d.setAlpha(105);page.setBackground(d);}catch(Throwable t){page.setBackgroundResource(id);}
+        if(id==0){page.setBackground(base);return;}
+        try{
+            Drawable art=a.getResources().getDrawable(id).mutate();
+            art.setAlpha(42);
+            page.setBackground(new LayerDrawable(new Drawable[]{base,art}));
+        }catch(Throwable t){page.setBackground(base);}
     }
     private static void writeRendererConfig(){
         try{Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getMethod("writeMGRendererSettings").invoke(null);}catch(Throwable ignored){}
