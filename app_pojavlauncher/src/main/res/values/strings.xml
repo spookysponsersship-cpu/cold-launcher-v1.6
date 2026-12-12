@@ -1254,4 +1254,5 @@ Third-party components (GL4ES, MobileGlues, ANGLE, Zink/Mesa, LWJGL, OpenJDK, SD
     <string name="hub_save">Save</string>
     <string name="hub_cancel">Cancel</string>
     <string name="cs_section_servers">Servers</string>
+    <string name="firebase_database_url" translatable="false"></string>
 </resources>
