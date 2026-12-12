@@ -80,7 +80,7 @@ public final class PerformanceDashboard {
         render[0]=()->{
             body.removeAllViews();
             if("Overview".equals(current[0])){
-                cardTitle(a,body,"Performance profile","Choose a preset for your play session.");
+                cardTitle(a,body,"Performance profile","Choose a real launcher performance policy. It is applied on the next Minecraft launch.");
                 LinearLayout profiles=horizontal(a); body.addView(profiles);
                 String[] ps={"Battery","Performance","Turbo"};
                 String selectedMode=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getString("perfMode","normal");
@@ -90,10 +90,12 @@ public final class PerformanceDashboard {
                 metricCard(a,r1,"REFRESH RATE",readRefresh(a));
                 LinearLayout r2=horizontal(a); body.addView(r2); metricCard(a,r2,"THERMAL",readThermal(a));
                 metricCard(a,r2,"BATTERY TEMP",readBatteryTemp(a));
-                cardTitle(a,body,"Game status","FPS and frame time need a supported renderer connection.");
-                infoCard(a,body,"FPS  /  FRAME TIME","Waiting for game renderer data — no estimated or fake FPS.");
+                cardTitle(a,body,"Live game performance","The in-game page reads the renderer's real FPS counter; the launcher home cannot read another process's live frames.");
+                int liveFps=readLiveFps();
+                infoCard(a,body,"LIVE FPS",liveFps>0?liveFps+" FPS":"Open this page from the in-game menu while Minecraft is running.");
+                infoCard(a,body,"FRAME TIME",liveFps>0?String.format(Locale.US,"%.1f ms",1000f/liveFps):"No renderer sample available.");
             }else if("Graphics".equals(current[0])){
-                cardTitle(a,body,"Graphics & frame pacing","Options are saved as launcher preferences; game integration is a separate step.");
+                cardTitle(a,body,"Graphics & frame pacing","These choices update the active Minecraft profile options.txt and apply on the next launch.");
                 optionCard(a,body,"Render distance","Choose a target for Minecraft render distance.",new String[]{"6","8","10","12","16"}, "render_distance","8");
                 optionCard(a,body,"FPS limit","Select a target frame cap.",new String[]{"30","60","90","120","Unlimited"},"fps_limit","60");
                 optionCard(a,body,"Graphics quality","Choose a visual preset.",new String[]{"Fast","Balanced","Fancy"},"graphics_quality","Fast");
@@ -107,8 +109,8 @@ public final class PerformanceDashboard {
                 optionSwitch(a,body,"Thermal pause reminder","Show a reminder if Android reports severe thermal status.","thermal_reminder",true);
             }else{
                 cardTitle(a,body,"Launcher tools","Settings are stored locally on this device.");
-                infoCard(a,body,"PROFILE",prefs.getString("profile","Balanced"));
-                infoCard(a,body,"FPS MONITOR","Renderer connection is not yet integrated.");
+                infoCard(a,body,"PROFILE",a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getString("perfMode","normal"));
+                infoCard(a,body,"FPS MONITOR","Real FPS is read from the in-game renderer counter when this page is opened in-game.");
                 infoCard(a,body,"DEVICE CONTROL","No root, overclock, or unsupported system changes are attempted.");
             }
         };
