@@ -119,6 +119,35 @@ public final class FrameSampleCollector {
         }
     }
 
+    /** Snapshot of the real 1-second present-counter samples, oldest first. */
+    public static int[] liveSamplesCopy() {
+        Session s = sSession;
+        if (s == null) return new int[0];
+        synchronized (s.samples) {
+            int[] out = new int[s.samples.size()];
+            for (int i = 0; i < out.length; i++) out[i] = s.samples.get(i);
+            return out;
+        }
+    }
+
+    /** Arithmetic mean of measured one-second windows; -1 until samples exist. */
+    public static int liveAverageFps() {
+        int[] values = liveSamplesCopy();
+        if (values.length == 0) return -1;
+        long sum = 0L;
+        for (int value : values) sum += value;
+        return (int) (sum / values.length);
+    }
+
+    /** Lowest measured one-second window, deliberately not labelled as a statistical 1% low. */
+    public static int liveWorstSecondFps() {
+        int[] values = liveSamplesCopy();
+        if (values.length == 0) return -1;
+        int worst = Integer.MAX_VALUE;
+        for (int value : values) if (value < worst) worst = value;
+        return worst == Integer.MAX_VALUE ? -1 : worst;
+    }
+
     private static final Runnable tick = new Runnable() {
         @Override public void run() {
             sample();
