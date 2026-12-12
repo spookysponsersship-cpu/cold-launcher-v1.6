@@ -83,8 +83,8 @@ public final class PerformanceDashboard {
                 cardTitle(a,body,"Performance profile","Choose a preset for your play session.");
                 LinearLayout profiles=horizontal(a); body.addView(profiles);
                 String[] ps={"Battery","Performance","Turbo"};
-                String selectedMode=prefs.getString("perfMode","normal");
-                for(String p:ps){ boolean active=("Battery".equals(p)&&"normal".equals(selectedMode))||("Performance".equals(p)&&"performance".equals(selectedMode))||("Turbo".equals(p)&&"maximum".equals(selectedMode)); Button b=chip(a,p,active); b.setOnClickListener(v->{String mode="Battery".equals(p)?"normal":("Turbo".equals(p)?"maximum":"performance");prefs.edit().putString("perfMode",mode).putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
+                String selectedMode=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getString("perfMode","normal");
+                for(String p:ps){ boolean active=("Battery".equals(p)&&"normal".equals(selectedMode))||("Performance".equals(p)&&"performance".equals(selectedMode))||("Turbo".equals(p)&&"maximum".equals(selectedMode)); Button b=chip(a,p,active); b.setOnClickListener(v->{String mode="Battery".equals(p)?"normal":("Turbo".equals(p)?"maximum":"performance");a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putString("perfMode",mode).apply();prefs.edit().putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
                 cardTitle(a,body,"Live device monitor","Values read from Android while this page is open.");
                 LinearLayout r1=horizontal(a); body.addView(r1); metricCard(a,r1,"RAM USED",readRam(a));
                 metricCard(a,r1,"REFRESH RATE",readRefresh(a));
@@ -148,8 +148,71 @@ public final class PerformanceDashboard {
     private static void cardTitle(Activity a,LinearLayout root,String title,String desc){TextView t=label(a,title,13,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,7);root.addView(t,p);TextView d=label(a,desc,9,MUTED,false);root.addView(d);}
     private static void infoCard(Activity a,LinearLayout root,String title,String value){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,4);c.addView(v,p);}
     private static void metricCard(Activity a,LinearLayout row,String title,String value){LinearLayout c=card(a);row.addView(c,new LinearLayout.LayoutParams(0,dp(a,64),1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-1);c.setPadding(dp(a,8),dp(a,6),dp(a,6),dp(a,5));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,5);c.addView(v,vp);}
-    private static void optionSwitch(Activity a,LinearLayout root,String title,String desc,String key,boolean def){LinearLayout c=card(a);root.addView(c,cardLp(a));LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);LinearLayout tx=new LinearLayout(a);tx.setOrientation(LinearLayout.VERTICAL);row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));tx.addView(label(a,title,11,WHITE,true));tx.addView(label(a,desc,8,MUTED,false));Switch sw=new Switch(a);sw.setButtonTintList(null);sw.setChecked(a.getSharedPreferences("cl_performance",0).getBoolean(key,def));sw.setOnCheckedChangeListener((v,on)->a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply());row.addView(sw);}
-    private static void optionCard(Activity a,LinearLayout root,String title,String desc,String[] values,String key,String def){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,11,WHITE,true));c.addView(label(a,desc,8,MUTED,false));LinearLayout choices=horizontal(a);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(a,32));p.topMargin=dp(a,5);c.addView(choices,p);String selected=a.getSharedPreferences("cl_performance",0).getString(key,def);for(String value:values){Button b=chip(a,value,value.equals(selected));b.setOnClickListener(v->{a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,30),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);}}
+    private static void optionSwitch(Activity a,LinearLayout root,String title,String desc,String key,boolean def){
+        LinearLayout c=card(a);root.addView(c,cardLp(a));LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);
+        LinearLayout tx=new LinearLayout(a);tx.setOrientation(LinearLayout.VERTICAL);row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));
+        tx.addView(label(a,title,11,WHITE,true));tx.addView(label(a,desc,8,MUTED,false));
+        Switch sw=new Switch(a);sw.setButtonTintList(null);
+        boolean initial=a.getSharedPreferences("cl_performance",0).getBoolean(key,def);
+        if("vsync".equals(key))initial="true".equals(readOption(a,"enableVsync","false"));
+        if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
+        sw.setChecked(initial);
+        sw.setOnCheckedChangeListener((v,on)->{
+            a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply();
+            if("vsync".equals(key))writeOption(a,"enableVsync",on?"true":"false");
+            if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
+        });row.addView(sw);
+    }
+    private static void optionCard(Activity a,LinearLayout root,String title,String desc,String[] values,String key,String def){
+        LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,11,WHITE,true));c.addView(label(a,desc,8,MUTED,false));
+        LinearLayout choices=horizontal(a);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(a,34));p.topMargin=dp(a,6);c.addView(choices,p);
+        String selected=a.getSharedPreferences("cl_performance",0).getString(key,def);
+        if("render_distance".equals(key))selected=readOption(a,"renderDistance",def);
+        if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
+        if("graphics_quality".equals(key))selected="true".equals(readOption(a,"fancyGraphics","false"))?"Fancy":"Fast";
+        for(String value:values){
+            Button b=chip(a,value,value.equals(selected));
+            b.setOnClickListener(v->{
+                a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();
+                if("render_distance".equals(key))writeOption(a,"renderDistance",value);
+                if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
+                if("graphics_quality".equals(key))writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");
+                for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
+            });
+            LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,32),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);
+        }
+    }
+    private static File gameDirectory(Activity a){
+        try{
+            Class<?> profiles=Class.forName("net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles");
+            Object profile=profiles.getMethod("getCurrentProfile").invoke(null);
+            Class<?> tools=Class.forName("net.kdt.pojavlaunch.Tools");
+            Object dir=tools.getMethod("getGameDirPath",profile.getClass()).invoke(null,profile);
+            if(dir instanceof File)return (File)dir;
+        }catch(Throwable ignored){}
+        try{File root=a.getExternalFilesDir(null);if(root!=null)return new File(root,".minecraft");}catch(Throwable ignored){}
+        return new File(android.os.Environment.getExternalStorageDirectory(),"games/Amethyst/.minecraft");
+    }
+    private static String readOption(Activity a,String key,String fallback){
+        File f=new File(gameDirectory(a),"options.txt");if(!f.isFile())return fallback;
+        BufferedReader r=null;try{r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line,prefix=key+":";while((line=r.readLine())!=null)if(line.startsWith(prefix))return line.substring(prefix.length()).trim();}
+        catch(Throwable ignored){}finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
+        return fallback;
+    }
+    private static void writeOption(Activity a,String key,String value){
+        if(a.getClass().getName().toLowerCase(Locale.ROOT).contains("gameactivity"))return;
+        File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");
+        BufferedReader r=null;LinkedHashMap<String,String> values=new LinkedHashMap<>();boolean found=false;
+        try{
+            if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0)continue;String k=line.substring(0,ix);if(k.equals(key)){values.put(k,value);found=true;}else values.put(k,line.substring(ix+1));}}
+            if(!found)values.put(key,value);
+            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet())data.append(e.getKey()).append(':').append(e.getValue()).append('\n');out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
+            if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
+        }catch(Throwable ignored){try{tmp.delete();}catch(Throwable ignored2){}}finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
+    }
+    private static int readLiveFps(){
+        try{Class<?> c=Class.forName("net.kdt.pojavlaunch.utils.FpsCounter");Object v=c.getMethod("getFps").invoke(null);return v instanceof Integer?(Integer)v:-1;}catch(Throwable ignored){return -1;}
+    }
     private static LinearLayout card(Activity a){LinearLayout c=new LinearLayout(a);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(a,9),dp(a,7),dp(a,9),dp(a,7));c.setBackground(shape(PANEL2,0xFF344353,1,dp(a,11)));return c;}
     private static LinearLayout.LayoutParams cardLp(Activity a){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,5);return p;}
     private static LinearLayout horizontal(Activity a){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
