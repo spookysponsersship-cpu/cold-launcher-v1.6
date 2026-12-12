@@ -38,12 +38,12 @@ public final class PerformanceDashboard {
         if (activity == null || activity.isFinishing()) return;
         final LinearLayout root = new LinearLayout(activity);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(activity, 18), dp(activity, 16), dp(activity, 18), dp(activity, 14));
+        root.setPadding(dp(activity, 13), dp(activity, 12), dp(activity, 13), dp(activity, 10));
         root.setBackground(round(BG, PURPLE, dp(activity, 2), dp(activity, 22)));
 
-        TextView heading = text(activity, "COLD LAUNCHER", 22, WHITE, true);
+        TextView heading = text(activity, "COLD LAUNCHER", 18, WHITE, true);
         root.addView(heading);
-        TextView sub = text(activity, "PERFORMANCE CENTER  •  LIVE DEVICE MONITOR", 10, 0xFFD3A9F2, true);
+        TextView sub = text(activity, "PERFORMANCE CENTER  •  LIVE DEVICE MONITOR", 9, 0xFFD3A9F2, true);
         sub.setLetterSpacing(0.08f);
         LinearLayout.LayoutParams subLp = params(-1, -2);
         subLp.topMargin = dp(activity, 3);
@@ -52,7 +52,7 @@ public final class PerformanceDashboard {
         LinearLayout metrics = new LinearLayout(activity);
         metrics.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams metricsLp = params(-1, -2);
-        metricsLp.topMargin = dp(activity, 16);
+        metricsLp.topMargin = dp(activity, 9);
         root.addView(metrics, metricsLp);
 
         TextView fps = metric(activity, "GAME FPS", "Renderer connection pending");
@@ -67,10 +67,10 @@ public final class PerformanceDashboard {
         LinearLayout row3 = row(activity); row3.addView(thermal, weight(activity)); row3.addView(battery, weight(activity));
         metrics.addView(row1); metrics.addView(row2); metrics.addView(row3);
 
-        TextView modeTitle = text(activity, "PERFORMANCE PROFILE", 13, WHITE, true);
-        LinearLayout.LayoutParams titleLp = params(-1, -2); titleLp.topMargin = dp(activity, 18);
+        TextView modeTitle = text(activity, "PERFORMANCE PROFILE", 12, WHITE, true);
+        LinearLayout.LayoutParams titleLp = params(-1, -2); titleLp.topMargin = dp(activity, 11);
         root.addView(modeTitle, titleLp);
-        TextView note = text(activity, "Choose a launcher profile. This does not overclock or change Android system governors.", 10, 0xFFB9AFC4, false);
+        TextView note = text(activity, "Profiles are presets only until connected to game settings. No overclocking.", 9, 0xFFB9AFC4, false);
         root.addView(note);
 
         final TextView selected = text(activity, "CURRENT PROFILE: " + getMode(activity).toUpperCase(Locale.US), 11, 0xFFE4B9FF, true);
@@ -102,7 +102,7 @@ public final class PerformanceDashboard {
         }
         root.addView(modes);
 
-        TextView footer = text(activity, "FPS / FRAME-TIME NEED THE GAME RENDERER HOOK. DEVICE METRICS UPDATE LIVE.", 9, 0xFFAA9BB8, false);
+        TextView footer = text(activity, "FPS needs the game renderer hook. Device readings update live.", 8, 0xFFAA9BB8, false);
         LinearLayout.LayoutParams footerLp = params(-1, -2); footerLp.topMargin = dp(activity, 14);
         root.addView(footer, footerLp);
 
@@ -116,7 +116,7 @@ public final class PerformanceDashboard {
             Window w = dialog.getWindow();
             if (w != null) {
                 w.setBackgroundDrawableResource(android.R.color.transparent);
-                w.setLayout(Math.min(activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 28), dp(activity, 720)), -2);
+                w.setLayout(Math.min(activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 40), dp(activity, 560)), (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.78f));
                 w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
                 WindowManager.LayoutParams a = w.getAttributes(); a.dimAmount = 0.72f; w.setAttributes(a);
             }
@@ -173,9 +173,9 @@ public final class PerformanceDashboard {
     }
     private static TextView metric(Activity a, String title, String value) {
         TextView v = text(a, title + "\n" + value, 12, WHITE, true);
-        v.setPadding(dp(a, 10), dp(a, 11), dp(a, 8), dp(a, 11));
+        v.setPadding(dp(a, 9), dp(a, 7), dp(a, 7), dp(a, 7));
         v.setBackground(round(PANEL, 0xFF7540A1, dp(a, 1), dp(a, 12)));
-        LinearLayout.LayoutParams p = params(-1, dp(a, 76));
+        LinearLayout.LayoutParams p = params(-1, dp(a, 58));
         p.setMargins(dp(a, 3), dp(a, 3), dp(a, 3), dp(a, 3));
         v.setLayoutParams(p);
         return v;
@@ -184,7 +184,7 @@ public final class PerformanceDashboard {
         LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams p = params(-1, -2); p.topMargin = dp(a, 2); l.setLayoutParams(p); return l;
     }
-    private static LinearLayout.LayoutParams weight(Activity a) { return new LinearLayout.LayoutParams(0, dp(a, 76), 1); }
+    private static LinearLayout.LayoutParams weight(Activity a) { return new LinearLayout.LayoutParams(0, dp(a, 58), 1); }
     private static TextView text(Context c, String s, float size, int color, boolean bold) {
         TextView t = new TextView(c); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL); return t;
