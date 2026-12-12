@@ -197,7 +197,8 @@ public final class PerformanceDashboard {
                 if(liveMedianValue[0]!=null)liveMedianValue[0].setText(readLiveMedianFps(a));
                 if(liveThermalValue[0]!=null)liveThermalValue[0].setText(readThermalGovernor(a));
                 if(liveDeviceValue[0]!=null)liveDeviceValue[0].setText(readDeviceProfile());
-                if(liveRendererValue[0]!=null)liveRendererValue[0].setText(readRendererRecommendation(a));\n                if(liveHistoryValue[0]!=null)liveHistoryValue[0].setText(readRecentSessions(a,prefs.getString("perfMode","normal")));
+                if(liveRendererValue[0]!=null)liveRendererValue[0].setText(readRendererRecommendation(a));
+                if(liveHistoryValue[0]!=null)liveHistoryValue[0].setText(readRecentSessions(a,prefs.getString("perfMode","normal")));
             }
             HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1000);
         }};
@@ -328,9 +329,10 @@ public final class PerformanceDashboard {
         try{r=new BufferedReader(new InputStreamReader(new FileInputStream(log),"UTF-8"));String line;while((line=r.readLine())!=null){String lower=line.toLowerCase(Locale.ROOT);if(lower.contains("[error]")||lower.contains(" exception")||lower.contains("failed to")){hits.add(line.trim());if(hits.size()>5)hits.remove(0);}}}
         catch(Throwable ignored){}finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
         if(hits.isEmpty())return "No obvious ERROR / Exception / failed-to lines found in latest.log.";
-        StringBuilder out=new StringBuilder();for(String hit:hits){if(out.length()>0)out.append("\\n");String safe=hit.length()>220?hit.substring(0,220):hit;out.append(safe);}return out.toString();
+        StringBuilder out=new StringBuilder();for(String hit:hits){if(out.length()>0)out.append("\n");String safe=hit.length()>220?hit.substring(0,220):hit;out.append(safe);}return out.toString();
     }
-\n    private static String readLiveMedianFps(Activity a){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector");Object v=c.getMethod("liveMedianFps").invoke(null);int fps=v instanceof Integer?(Integer)v:-1;return fps>0?fps+" FPS median (live session)":"Collecting real frame samples…";}catch(Throwable ignored){return "Live sample unavailable until Minecraft starts rendering.";}}
+
+    private static String readLiveMedianFps(Activity a){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector");Object v=c.getMethod("liveMedianFps").invoke(null);int fps=v instanceof Integer?(Integer)v:-1;return fps>0?fps+" FPS median (live session)":"Collecting real frame samples…";}catch(Throwable ignored){return "Live sample unavailable until Minecraft starts rendering.";}}
     private static String readRecentSessions(Activity a,String mode){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.SessionStats");String renderer=readStaticString("net.kdt.pojavlaunch.Tools","LOCAL_RENDERER","");Object v=c.getMethod("describeRecent",Context.class,String.class,String.class).invoke(null,a,renderer,mode);String value=String.valueOf(v);return value.isEmpty()?"No completed 30-second session recorded yet.":value;}catch(Throwable ignored){return "Session history unavailable in this build.";}}
     private static String readRendererRecommendation(Activity a){try{Class<?> d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability");Object cap=d.getMethod("current").invoke(null);Class<?> r=Class.forName("net.kdt.pojavlaunch.performance.RendererPolicy");return String.valueOf(r.getMethod("recommendationText",Context.class,d).invoke(null,a,cap));}catch(Throwable ignored){return "No device-specific renderer recommendation available yet.";}}
     private static String readDeviceProfile(){try{Class<?> d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability");Object cap=d.getMethod("current").invoke(null);return String.valueOf(d.getMethod("describe").invoke(cap));}catch(Throwable ignored){return "Device profile unavailable.";}}
