@@ -100,7 +100,13 @@ public final class PerformanceDashboard {
                 infoCard(a,body,"GPU VENDOR",readDeviceField("gpuVendor","Not reported"));
                 infoCard(a,body,"SOC / CHIPSET",readDeviceField("socModel",Build.HARDWARE));
                 infoCard(a,body,"AVAILABLE RENDERERS",readDeviceField("availableRenderers","Use the launcher's renderer selector."));
-                infoCard(a,body,"NOTE","Renderer changes remain in the launcher's supported renderer selector.");
+                cardTitle(a,body,"MobileGlues driver options","Only affects MobileGlues renderer. Leave options off unless you know your driver supports them.");
+                optionSwitch(a,body,"OpenGL 4.3 extensions","Expose supported GL 4.3 extensions.","mg_renderer_setting_gl43exts",false);
+                optionSwitch(a,body,"Compute shader extension","Enable MobileGlues compute shader extension.","mg_renderer_computeShaderext",false);
+                optionSwitch(a,body,"Timer query extension","Enable GPU timer query extension.","mg_renderer_setting_timerQueryExt",false);
+                optionSwitch(a,body,"Direct state access","Enable DSA extension support.","mg_renderer_dsaExt",false);
+                optionSwitch(a,body,"ANGLE depth clear fix","Use the MobileGlues ANGLE depth clear fix.","mg_renderer_setting_angleDepthClearFixMode",false);
+                infoCard(a,body,"NOTE","Renderer selection itself remains in the launcher's supported renderer selector.");
             }else if("Game".equals(current[0])){
                 cardTitle(a,body,"Minecraft graphics","Changes go to the selected profile options.txt. Close Minecraft before editing.");
                 optionCard(a,body,"Render distance","Lower values reduce world rendering work.",new String[]{"4","6","8","10","12","16"},"render_distance","8");
@@ -191,13 +197,13 @@ public final class PerformanceDashboard {
         boolean initial=a.getSharedPreferences("cl_performance",0).getBoolean(key,def);
         if("vsync".equals(key))initial="true".equals(readOption(a,"vsync","false"));
         if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
-        if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
+        if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_"))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
         sw.setChecked(initial);
         sw.setOnCheckedChangeListener((v,on)->{
             a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply();
             if("vsync".equals(key))writeOption(a,"vsync",on?"true":"false");
             if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
-            if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key))a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();
+            if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_")){a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();if(key.startsWith("mg_renderer_"))writeRendererConfig();}
         });row.addView(sw);
     }
     private static void optionCard(Activity a,LinearLayout root,String title,String desc,String[] values,String key,String def){
@@ -268,6 +274,9 @@ public final class PerformanceDashboard {
         int id=a.getResources().getIdentifier(name,"drawable",a.getPackageName());
         if(id==0){page.setBackgroundColor(BG);return;}
         try{android.graphics.drawable.Drawable d=a.getResources().getDrawable(id).mutate();d.setAlpha(105);page.setBackground(d);}catch(Throwable t){page.setBackgroundResource(id);}
+    }
+    private static void writeRendererConfig(){
+        try{Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getMethod("writeMGRendererSettings").invoke(null);}catch(Throwable ignored){}
     }
     private static String readStaticString(String className,String field,String fallback){
         try{Object v=Class.forName(className).getField(field).get(null);return v==null?fallback:String.valueOf(v);}catch(Throwable ignored){return fallback;}
