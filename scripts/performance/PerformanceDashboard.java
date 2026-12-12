@@ -29,8 +29,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.*;
 import java.util.*;
-import android.widget.Toast;
-import java.util.Locale;
 
 public final class PerformanceDashboard {
     private static final int BG=0x8610141B, PANEL=0x7A151B27, PANEL2=0x8C1B2432;
