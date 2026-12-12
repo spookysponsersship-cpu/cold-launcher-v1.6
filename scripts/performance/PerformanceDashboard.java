@@ -166,7 +166,11 @@ public final class PerformanceDashboard {
                 optionSwitch(a,body,"Alternate surface","Use the launcher's alternate surface preference.","alternate_surface",true);
                 optionSwitch(a,body,"Force English","Use English for launcher UI where supported.","force_english",false);
                 optionSwitch(a,body,"Verify downloads","Verify downloaded files when supported.","verifyManifest",true);
-                infoCard(a,body,"PROFILE SETTINGS","Java path, renderer and game directory stay in the existing profile editor.");\n                cardTitle(a,body,"Crash diagnostics","Local-only scan of Minecraft crash reports and the latest log. Nothing is uploaded.");\n                infoCard(a,body,"LATEST CRASH REPORT",readCrashDiagnostics(a));\n                infoCard(a,body,"LATEST LOG ERRORS",readRecentLogErrors(a));\n                Button refresh=chip(a,"Refresh diagnostics",true);LinearLayout.LayoutParams refreshLp=new LinearLayout.LayoutParams(-1,dp(a,36));refreshLp.topMargin=dp(a,6);body.addView(refresh,refreshLp);refresh.setOnClickListener(v->render[0].run());
+                infoCard(a,body,"PROFILE SETTINGS","Java path, renderer and game directory stay in the existing profile editor.");
+                cardTitle(a,body,"Crash diagnostics","Local-only scan of Minecraft crash reports and the latest log. Nothing is uploaded.");
+                infoCard(a,body,"LATEST CRASH REPORT",readCrashDiagnostics(a));
+                infoCard(a,body,"LATEST LOG ERRORS",readRecentLogErrors(a));
+                Button refresh=chip(a,"Refresh diagnostics",true);LinearLayout.LayoutParams refreshLp=new LinearLayout.LayoutParams(-1,dp(a,36));refreshLp.topMargin=dp(a,6);body.addView(refresh,refreshLp);refresh.setOnClickListener(v->render[0].run());
             }
         };
         for(String tab:TABS){Button b=chip(a,tab,tab.equals(current[0]));b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,rightItems,tab,a);render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp);}
