@@ -26,7 +26,7 @@ adapter = next(root.glob("smali*/com/craftstudio/cslauncher/game/GameMenuAdapter
 if adapter is None:
     raise SystemExit("GameMenuAdapter.smali not found")
 s = adapter.read_text(encoding="utf-8")
-if "0x7f080274\n    .end array-data" not in s:
+if s.count("0x7f080274") < 2:
     old = """.method static constructor <clinit>()V
     .locals 1
 
@@ -34,7 +34,7 @@ if "0x7f080274\n    .end array-data" not in s:
     new = """.method static constructor <clinit>()V
     .locals 1
 
-    const/16 v0, 0x8"""
+    const/16 v0, 0x9"""
     if old not in s:
         raise SystemExit("Could not locate INGAME_ICONS array initializer")
     s = s.replace(old, new, 1)
@@ -43,6 +43,7 @@ if "0x7f080274\n    .end array-data" not in s:
     if anchor not in s:
         raise SystemExit("Could not locate final existing in-game icon")
     s = s.replace(anchor, """        0x7f08027c
+        0x7f080274
         0x7f080274
     .end array-data""", 1)
     adapter.write_text(s, encoding="utf-8")
