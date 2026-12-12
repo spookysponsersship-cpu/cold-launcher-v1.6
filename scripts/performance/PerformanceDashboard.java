@@ -110,9 +110,14 @@ public final class PerformanceDashboard {
             }else if("Game".equals(current[0])){
                 cardTitle(a,body,"Minecraft graphics","Changes go to the selected profile options.txt. Close Minecraft before editing.");
                 optionCard(a,body,"Render distance","Lower values reduce world rendering work.",new String[]{"4","6","8","10","12","16"},"render_distance","8");
+                optionCard(a,body,"Simulation distance","Lower values reduce nearby entity and world simulation work.",new String[]{"4","6","8","10","12"},"simulation_distance","6");
+                optionCard(a,body,"Mipmap levels","Lower levels can reduce texture sampling cost.",new String[]{"0","2","4","8","16"},"mipmap_levels","4");
                 optionCard(a,body,"FPS limit","260 is Minecraft's unlimited setting.",new String[]{"30","45","60","90","120","Unlimited"},"fps_limit","60");
                 optionCard(a,body,"Graphics quality","Fast can reduce visual load.",new String[]{"Fast","Fancy"},"graphics_quality","Fast");
                 optionSwitch(a,body,"V-Sync","Use Minecraft's own frame pacing option.","vsync",false);
+                optionSwitch(a,body,"Clouds","Disable clouds to reduce some world rendering work.","clouds",true);
+                optionSwitch(a,body,"Entity shadows","Disable entity shadows to reduce visual work.","entity_shadows",true);
+                optionSwitch(a,body,"Smooth lighting","Toggle ambient occlusion in supported Minecraft versions.","smooth_lighting",true);
                 optionCard(a,body,"Particles","Choose the particle level.",new String[]{"Minimal","Decreased","All"},"particles_level","All");
                 rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
             }else if("Performance".equals(current[0])){
@@ -196,12 +201,18 @@ public final class PerformanceDashboard {
         Switch sw=new Switch(a);sw.setButtonTintList(null);
         boolean initial=a.getSharedPreferences("cl_performance",0).getBoolean(key,def);
         if("vsync".equals(key))initial="true".equals(readOption(a,"vsync","false"));
+        if("clouds".equals(key))initial="true".equals(readOption(a,"clouds","true"));
+        if("entity_shadows".equals(key))initial="true".equals(readOption(a,"entityShadows","true"));
+        if("smooth_lighting".equals(key))initial=!"0".equals(readOption(a,"ao","1"));
         if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
         if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_"))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
         sw.setChecked(initial);
         sw.setOnCheckedChangeListener((v,on)->{
             a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply();
             if("vsync".equals(key))writeOption(a,"vsync",on?"true":"false");
+            if("clouds".equals(key))writeOption(a,"clouds",on?"true":"false");
+            if("entity_shadows".equals(key))writeOption(a,"entityShadows",on?"true":"false");
+            if("smooth_lighting".equals(key))writeOption(a,"ao",on?"1":"0");
             if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
             if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_")){a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();if(key.startsWith("mg_renderer_"))writeRendererConfig();}
         });row.addView(sw);
@@ -211,6 +222,8 @@ public final class PerformanceDashboard {
         LinearLayout choices=horizontal(a);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(a,34));p.topMargin=dp(a,6);c.addView(choices,p);
         String selected=a.getSharedPreferences("cl_performance",0).getString(key,def);
         if("render_distance".equals(key))selected=readOption(a,"renderDistance",def);
+        if("simulation_distance".equals(key))selected=readOption(a,"simulationDistance",def);
+        if("mipmap_levels".equals(key))selected=readOption(a,"mipmapLevels",def);
         if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
         if("graphics_quality".equals(key)){String g=readOption(a,"graphicsMode","fast");selected=("fancy".equalsIgnoreCase(g)||"fabulous".equalsIgnoreCase(g)||"true".equalsIgnoreCase(readOption(a,"fancyGraphics","false")))?"Fancy":"Fast";}
         if("particles_level".equals(key)){String particleValue=readOption(a,"particles","all");selected=("minimal".equalsIgnoreCase(particleValue)||"0".equals(particleValue))?"Minimal":(("decreased".equalsIgnoreCase(particleValue)||"1".equals(particleValue))?"Decreased":"All");}
@@ -221,7 +234,11 @@ public final class PerformanceDashboard {
             b.setOnClickListener(v->{
                 a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();
                 if("render_distance".equals(key))writeOption(a,"renderDistance",value);
+                if("simulation_distance".equals(key))writeOption(a,"simulationDistance",value);
+                if("mipmap_levels".equals(key))writeOption(a,"mipmapLevels",value);
                 if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
+                if("particles_level".equals(key))writeOption(a,"particles","Minimal".equals(value)?"0":("Decreased".equals(value)?"1":"2"));
+                if("java_ram".equals(key)){try{a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putInt("allocation",Integer.parseInt(value)).apply();}catch(Throwable ignored){}}
                 if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"fancy":"fast");}
                 for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
             });
