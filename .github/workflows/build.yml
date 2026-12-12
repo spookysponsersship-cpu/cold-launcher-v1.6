@@ -1219,7 +1219,7 @@ jobs:
             -d performance-classes scripts/performance/PerformanceDashboard.java
           "$ANDROID_HOME/build-tools/35.0.0/d8" \
             --min-api 21 --lib "$ANDROID_JAR" \
-            --output performance-dex performance-classes/com/craftstudio/cslauncher/game/PerformanceDashboard.class
+            --output performance-dex performance-classes
           test -s performance-dex/classes.dex
           cp performance-dex/classes.dex decoded/classes3.dex
           echo "Neon Performance Center compiled into classes3.dex"
