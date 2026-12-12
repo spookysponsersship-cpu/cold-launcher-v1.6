@@ -38,7 +38,7 @@ if "RecorderMenuEntry;->launch" not in chunk:
     needle = "    invoke-static {p2}, Lcom/craftstudio/cslauncher/game/GameMenuMotion;->tap(Landroid/view/View;)V\n"
     if needle not in chunk: raise SystemExit("Menu click animation hook not found")
     hook = needle + """
-    const/4 v0, 0x8
+    const/16 v0, 0x8
     if-ne p3, v0, :cl_recorder_keep
     invoke-static {p0}, Lcom/craftstudio/cslauncher/game/RecorderMenuEntry;->launch(Landroid/app/Activity;)V
     goto :goto_0
