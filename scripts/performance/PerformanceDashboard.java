@@ -42,6 +42,7 @@ public final class PerformanceDashboard {
 
     public static void show(final Activity a){
         if(a==null||a.isFinishing()) return;
+        try{Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability").getMethod("ensureAsync",Context.class).invoke(null,a);}catch(Throwable ignored){}
         final android.content.SharedPreferences prefs=a.getSharedPreferences("cl_performance",Context.MODE_PRIVATE);
         final LinearLayout page=new LinearLayout(a); page.setOrientation(LinearLayout.HORIZONTAL);
         page.setBackgroundColor(BG);
@@ -83,7 +84,7 @@ public final class PerformanceDashboard {
 
         final String[] current={"Styles"};
         final TextView[] rightItems=new TextView[4];
-        final TextView[] liveFpsValue={null},liveFrameValue={null},liveThermalValue={null};
+        final TextView[] liveFpsValue={null},liveFrameValue={null},liveMedianValue={null},liveThermalValue={null};
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
@@ -137,8 +138,8 @@ public final class PerformanceDashboard {
                 infoCard(a,body,"CURRENT PROFILE",mode.toUpperCase(Locale.ROOT));
                 int fps=readLiveFps();
                 liveFpsValue[0]=infoValueCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
-                liveFrameValue[0]=infoValueCard(a,body,"AVERAGE FRAME INTERVAL",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
-                infoCard(a,body,"LIVE SESSION MEDIAN",readLiveMedianFps(a));
+                liveFrameValue[0]=infoValueCard(a,body,"CURRENT FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                liveMedianValue[0]=infoValueCard(a,body,"LIVE SESSION MEDIAN",readLiveMedianFps(a));
                 liveThermalValue[0]=infoValueCard(a,body,"THERMAL",readThermalGovernor(a));
                 infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
                 infoCard(a,body,"DEVICE CAPABILITIES",readDeviceProfile());
@@ -189,6 +190,7 @@ public final class PerformanceDashboard {
                 int fps=readLiveFps();
                 if(liveFpsValue[0]!=null)liveFpsValue[0].setText(fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
                 if(liveFrameValue[0]!=null)liveFrameValue[0].setText(fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                if(liveMedianValue[0]!=null)liveMedianValue[0].setText(readLiveMedianFps(a));
                 if(liveThermalValue[0]!=null)liveThermalValue[0].setText(readThermalGovernor(a));
             }
             HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1000);
