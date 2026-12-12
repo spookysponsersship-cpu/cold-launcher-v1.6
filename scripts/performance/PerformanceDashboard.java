@@ -242,7 +242,7 @@ public final class PerformanceDashboard {
         if("mipmap_levels".equals(key))selected=readOption(a,"mipmapLevels",def);
         if("fps_limit".equals(key)){String fps=readOption(a,"maxFps","260");selected="260".equals(fps)?"Unlimited":fps;}
         if("graphics_quality".equals(key)){String g=readOption(a,"graphicsMode","fast");selected=("fancy".equalsIgnoreCase(g)||"fabulous".equalsIgnoreCase(g)||"true".equalsIgnoreCase(readOption(a,"fancyGraphics","false")))?"Fancy":"Fast";}
-        if("particles_level".equals(key)){String particleValue=readOption(a,"particles","all");selected=("minimal".equalsIgnoreCase(particleValue)||"0".equals(particleValue))?"Minimal":(("decreased".equalsIgnoreCase(particleValue)||"1".equals(particleValue))?"Decreased":"All");}
+        if("particles_level".equals(key)){String particleValue=readOption(a,"particles","0");selected=("minimal".equalsIgnoreCase(particleValue)||"2".equals(particleValue))?"Minimal":(("decreased".equalsIgnoreCase(particleValue)||"1".equals(particleValue))?"Decreased":"All");}
         if("java_ram".equals(key))selected=String.valueOf(a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024));
         for(String value:values){
             Button b=chip(a,value,value.equals(selected));
@@ -253,7 +253,7 @@ public final class PerformanceDashboard {
                 if("simulation_distance".equals(key))writeOption(a,"simulationDistance",value);
                 if("mipmap_levels".equals(key))writeOption(a,"mipmapLevels",value);
                 if("fps_limit".equals(key))writeOption(a,"maxFps","Unlimited".equals(value)?"260":value);
-                if("particles_level".equals(key))writeOption(a,"particles","Minimal".equals(value)?"0":("Decreased".equals(value)?"1":"2"));
+                if("particles_level".equals(key))writeOption(a,"particles","Minimal".equals(value)?"2":("Decreased".equals(value)?"1":"0"));
                 if("java_ram".equals(key)){try{int mb=Integer.parseInt(value);a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putInt("allocation",mb).apply();Class.forName("net.kdt.pojavlaunch.prefs.LauncherPreferences").getField("PREF_RAM_ALLOCATION").setInt(null,mb);}catch(Throwable ignored){}}
                 if("graphics_quality".equals(key)){writeOption(a,"fancyGraphics","Fancy".equals(value)?"true":"false");writeOption(a,"graphicsMode","Fancy".equals(value)?"fancy":"fast");}
                 for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}
