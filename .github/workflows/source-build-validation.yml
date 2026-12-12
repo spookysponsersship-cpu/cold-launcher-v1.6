@@ -1,0 +1,116 @@
+name: COLD LAUNCHER Source Build Validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - aerix-features-coldlauncher
+    paths:
+      - 'app_pojavlauncher/src/**'
+      - 'app_pojavlauncher/build.gradle'
+      - 'source-build-validation.yml'
+      - '.github/workflows/source-build-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-release:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout launcher source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
+            ndk;27.3.13750724
+            cmake;3.22.1
+
+      - name: Prepare isolated COLD LAUNCHER source configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app_pojavlauncher/build.gradle")
+          s = p.read_text()
+          replacements = {
+              'applicationId "com.cslaucher.plus"': 'applicationId "com.stackpulsedevs.coldlauncher"',
+              "resValue \"string\", \"app_name\", \"CS Launcher Plus\"": "resValue \"string\", \"app_name\", \"COLD LAUNCHER\"",
+              "resValue \"string\", \"app_short_name\", \"CS Launcher Plus\"": "resValue \"string\", \"app_short_name\", \"COLD LAUNCHER\"",
+              "resValue 'string', 'storageProviderAuthorities', 'com.cslaucher.plus.gamefolder'": "resValue 'string', 'storageProviderAuthorities', 'com.stackpulsedevs.coldlauncher.gamefolder'",
+              "resValue 'string', 'application_package', 'com.cslaucher.plus'": "resValue 'string', 'application_package', 'com.stackpulsedevs.coldlauncher'",
+          }
+          for old, new in replacements.items():
+              if old not in s:
+                  raise SystemExit("Expected Gradle configuration not found: " + old)
+              s = s.replace(old, new)
+          p.write_text(s)
+          PY
+          cat > app_pojavlauncher/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "123456789012",
+              "project_id": "coldlauncher-ci-validation",
+              "storage_bucket": "coldlauncher-ci-validation.appspot.com"
+            },
+            "client": [{
+              "client_info": {
+                "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef",
+                "android_client_info": {
+                  "package_name": "com.stackpulsedevs.coldlauncher"
+                }
+              },
+              "api_key": [{ "current_key": "CI_VALIDATION_ONLY_NOT_A_REAL_KEY" }],
+              "services": {
+                "appinvite_service": {
+                  "other_platform_oauth_client": []
+                }
+              }
+            }],
+            "configuration_version": "1"
+          }
+          JSON
+
+      - name: Build complete release APK with all ABIs
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace :app_pojavlauncher:assembleRelease -PkeepX86=true
+
+      - name: Verify package and APK contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" > badging.txt
+          grep -q "^package: name='com.stackpulsedevs.coldlauncher'" badging.txt
+          grep -q "^application-label:'COLD LAUNCHER'" badging.txt
+          unzip -l "$APK" > apk-files.txt
+          grep -q 'lib/arm64-v8a/' apk-files.txt
+          grep -q 'lib/armeabi-v7a/' apk-files.txt
+          echo "APK size: $(du -h "$APK" | cut -f1)"
+          cat badging.txt | head -n 8
+
+      - name: Upload source-build validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cold-launcher-source-build-validation
+          path: app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk
+          if-no-files-found: error
+          retention-days: 7
