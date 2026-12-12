@@ -12,6 +12,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.graphics.Color;
+import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Drawable;
@@ -84,7 +86,8 @@ public final class PerformanceDashboard {
 
         final String[] current={"Styles"};
         final TextView[] rightItems=new TextView[4];
-        final TextView[] liveFpsValue={null},liveFrameValue={null},liveMedianValue={null},liveThermalValue={null},liveDeviceValue={null},liveRendererValue={null},liveHistoryValue={null};
+        final TextView[] liveFpsValue={null},liveFrameValue={null},liveMedianValue={null},liveThermalValue={null},liveDeviceValue={null},liveRendererValue={null},liveHistoryValue={null},liveAverageValue={null},liveWorstValue={null},liveSampleCountValue={null};
+        final FrameHistoryView[] liveGraph={null};
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
@@ -140,6 +143,12 @@ public final class PerformanceDashboard {
                 liveFpsValue[0]=infoValueCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
                 liveFrameValue[0]=infoValueCard(a,body,"CURRENT FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
                 liveMedianValue[0]=infoValueCard(a,body,"LIVE SESSION MEDIAN",readLiveMedianFps(a));
+                liveAverageValue[0]=infoValueCard(a,body,"AVERAGE FPS",readLiveMetric("liveAverageFps","Waiting for samples…"));
+                liveWorstValue[0]=infoValueCard(a,body,"LOWEST 1-SECOND WINDOW",readLiveMetric("liveWorstSecondFps","Not enough samples yet."));
+                liveSampleCountValue[0]=infoValueCard(a,body,"SAMPLE COUNT","0 one-second windows");
+                cardTitle(a,body,"Live frame-rate history","Real swap-boundary samples, one sample per second. This is not a frame-by-frame 1% low graph.");
+                liveGraph[0]=new FrameHistoryView(a);
+                LinearLayout graphCard=card(a);body.addView(graphCard,cardLp(a));graphCard.addView(liveGraph[0],new LinearLayout.LayoutParams(-1,dp(a,104)));
                 liveThermalValue[0]=infoValueCard(a,body,"THERMAL",readThermalGovernor(a));
                 infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
                 liveDeviceValue[0]=infoValueCard(a,body,"DEVICE CAPABILITIES",readDeviceProfile());
@@ -195,6 +204,11 @@ public final class PerformanceDashboard {
                 if(liveFpsValue[0]!=null)liveFpsValue[0].setText(fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
                 if(liveFrameValue[0]!=null)liveFrameValue[0].setText(fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
                 if(liveMedianValue[0]!=null)liveMedianValue[0].setText(readLiveMedianFps(a));
+                if(liveAverageValue[0]!=null)liveAverageValue[0].setText(readLiveMetric("liveAverageFps","Waiting for samples…"));
+                if(liveWorstValue[0]!=null)liveWorstValue[0].setText(readLiveMetric("liveWorstSecondFps","Not enough samples yet."));
+                int[] samples=readLiveSamples();
+                if(liveSampleCountValue[0]!=null)liveSampleCountValue[0].setText(samples.length+" one-second windows");
+                if(liveGraph[0]!=null)liveGraph[0].setSamples(samples);
                 if(liveThermalValue[0]!=null)liveThermalValue[0].setText(readThermalGovernor(a));
                 if(liveDeviceValue[0]!=null)liveDeviceValue[0].setText(readDeviceProfile());
                 if(liveRendererValue[0]!=null)liveRendererValue[0].setText(readRendererRecommendation(a));
@@ -332,6 +346,37 @@ public final class PerformanceDashboard {
         StringBuilder out=new StringBuilder();for(String hit:hits){if(out.length()>0)out.append("\n");String safe=hit.length()>220?hit.substring(0,220):hit;out.append(safe);}return out.toString();
     }
 
+    private static int[] readLiveSamples(){
+        try{Object v=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector").getMethod("liveSamplesCopy").invoke(null);return v instanceof int[]?(int[])v:new int[0];}
+        catch(Throwable ignored){return new int[0];}
+    }
+    private static String readLiveMetric(String method,String fallback){
+        try{Object v=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector").getMethod(method).invoke(null);int n=v instanceof Integer?(Integer)v:-1;return n>0?n+" FPS":fallback;}
+        catch(Throwable ignored){return fallback;}
+    }
+    private static final class FrameHistoryView extends View{
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int[] samples=new int[0];
+        FrameHistoryView(Context context){super(context);setMinimumHeight(dp(context,96));}
+        void setSamples(int[] values){samples=values==null?new int[0]:values.clone();invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);float w=getWidth(),h=getHeight();if(w<=0||h<=0)return;
+            paint.setStrokeWidth(dp(getContext(),1));paint.setColor(0x553B5365);
+            for(int i=1;i<=3;i++){float y=h*i/4f;canvas.drawLine(0,y,w,y,paint);}
+            if(samples.length<2){paint.setColor(MUTED);paint.setTextSize(dp(getContext(),10));canvas.drawText("Waiting for real frame samples…",dp(getContext(),8),h/2f,paint);return;}
+            int max=1;for(int v:samples)if(v>max)max=v;
+            float left=dp(getContext(),5),right=w-dp(getContext(),5),top=dp(getContext(),8),bottom=h-dp(getContext(),8);
+            paint.setColor(CYAN);paint.setStrokeWidth(dp(getContext(),2));paint.setStyle(Paint.Style.STROKE);
+            float step=(right-left)/(samples.length-1);
+            for(int i=1;i<samples.length;i++){
+                float x1=left+(i-1)*step,x2=left+i*step;
+                float y1=bottom-(Math.min(samples[i-1],max)/(float)max)*(bottom-top);
+                float y2=bottom-(Math.min(samples[i],max)/(float)max)*(bottom-top);
+                canvas.drawLine(x1,y1,x2,y2,paint);
+            }
+            paint.setStyle(Paint.Style.FILL);
+        }
+    }
     private static String readLiveMedianFps(Activity a){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector");Object v=c.getMethod("liveMedianFps").invoke(null);int fps=v instanceof Integer?(Integer)v:-1;return fps>0?fps+" FPS median (live session)":"Collecting real frame samples…";}catch(Throwable ignored){return "Live sample unavailable until Minecraft starts rendering.";}}
     private static String readRecentSessions(Activity a,String mode){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.SessionStats");String renderer=readStaticString("net.kdt.pojavlaunch.Tools","LOCAL_RENDERER","");Object v=c.getMethod("describeRecent",Context.class,String.class,String.class).invoke(null,a,renderer,mode);String value=String.valueOf(v);return value.isEmpty()?"No completed 30-second session recorded yet.":value;}catch(Throwable ignored){return "Session history unavailable in this build.";}}
     private static String readRendererRecommendation(Activity a){try{Class<?> d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability");Object cap=d.getMethod("current").invoke(null);Class<?> r=Class.forName("net.kdt.pojavlaunch.performance.RendererPolicy");return String.valueOf(r.getMethod("recommendationText",Context.class,d).invoke(null,a,cap));}catch(Throwable ignored){return "No device-specific renderer recommendation available yet.";}}
