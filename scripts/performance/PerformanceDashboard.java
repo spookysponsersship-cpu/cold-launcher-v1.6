@@ -78,54 +78,75 @@ public final class PerformanceDashboard {
         LinearLayout body=new LinearLayout(a); body.setOrientation(LinearLayout.VERTICAL); body.setPadding(0,dp(a,5),0,dp(a,8)); bodyScroll.addView(body);
         main.addView(bodyScroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        final String[] current={"Overview"};
+        final String[] current={"Styles"};
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
-            if("Overview".equals(current[0])){
-                cardTitle(a,body,"Performance profile","Choose a real launcher performance policy. It is applied on the next Minecraft launch.");
-                LinearLayout profiles=horizontal(a); body.addView(profiles);
-                String[] ps={"Battery","Performance","Turbo"};
-                String selectedMode=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getString("perfMode","normal");
-                for(String p:ps){ boolean active=("Battery".equals(p)&&"normal".equals(selectedMode))||("Performance".equals(p)&&"performance".equals(selectedMode))||("Turbo".equals(p)&&"maximum".equals(selectedMode)); Button b=chip(a,p,active); b.setOnClickListener(v->{String mode="Battery".equals(p)?"normal":("Turbo".equals(p)?"maximum":"performance");a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putString("perfMode",mode).apply();prefs.edit().putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
-                cardTitle(a,body,"Live device monitor","Values read from Android while this page is open.");
-                LinearLayout r1=horizontal(a); body.addView(r1); metricCard(a,r1,"RAM USED",readRam(a));
-                metricCard(a,r1,"REFRESH RATE",readRefresh(a));
-                LinearLayout r2=horizontal(a); body.addView(r2); metricCard(a,r2,"THERMAL",readThermal(a));
-                metricCard(a,r2,"BATTERY TEMP",readBatteryTemp(a));
-                cardTitle(a,body,"Live game performance","The in-game page reads the renderer's real FPS counter; the launcher home cannot read another process's live frames.");
-                int liveFps=readLiveFps();
-                infoCard(a,body,"LIVE FPS",liveFps>0?liveFps+" FPS":"Open this page from the in-game menu while Minecraft is running.");
-                infoCard(a,body,"FRAME TIME",liveFps>0?String.format(Locale.US,"%.1f ms",1000f/liveFps):"No renderer sample available.");
-            }else if("Graphics".equals(current[0])){
-                cardTitle(a,body,"Graphics & frame pacing","These choices update the active Minecraft profile options.txt and apply on the next launch.");
-                optionCard(a,body,"Render distance","Choose a target for Minecraft render distance.",new String[]{"6","8","10","12","16"}, "render_distance","8");
-                optionCard(a,body,"FPS limit","Select a target frame cap.",new String[]{"30","60","90","120","Unlimited"},"fps_limit","60");
-                optionCard(a,body,"Graphics quality","Choose a visual preset.",new String[]{"Fast","Balanced","Fancy"},"graphics_quality","Fast");
-                optionSwitch(a,body,"V-Sync preference","Save your preferred frame pacing option.","vsync",false);
-                optionSwitch(a,body,"Particles preference","Save a lower-particle preference.","low_particles",true);
-            }else if("Thermal".equals(current[0])){
-                cardTitle(a,body,"Thermal & power","Live device readings and safe session preferences.");
-                infoCard(a,body,"THERMAL STATUS",readThermal(a));
-                infoCard(a,body,"BATTERY TEMPERATURE",readBatteryTemp(a));
-                optionSwitch(a,body,"Battery saver reminder","Show a reminder when battery is low.","battery_reminder",true);
-                optionSwitch(a,body,"Thermal pause reminder","Show a reminder if Android reports severe thermal status.","thermal_reminder",true);
-            }else{
-                cardTitle(a,body,"Launcher tools","Settings are stored locally on this device.");
-                infoCard(a,body,"PROFILE",a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getString("perfMode","normal"));
-                infoCard(a,body,"FPS MONITOR","Real FPS is read from the in-game renderer counter when this page is opened in-game.");
-                infoCard(a,body,"DEVICE CONTROL","No root, overclock, or unsupported system changes are attempted.");
+            if("Styles".equals(current[0])){
+                cardTitle(a,body,"Welcome to COLD Performance","Aerix-inspired game tuning and device monitor.");
+                LinearLayout r1=horizontal(a);body.addView(r1);metricCard(a,r1,"RAM USED",readRam(a));metricCard(a,r1,"DISPLAY",readRefresh(a));
+                LinearLayout r2=horizontal(a);body.addView(r2);metricCard(a,r2,"THERMAL",readThermal(a));metricCard(a,r2,"BATTERY",readBatteryTemp(a));
+                cardTitle(a,body,"Interface style","Compact translucent cards, cyan toggles and orange selections.");
+                optionCard(a,body,"Panel style","Choose the dashboard surface.",new String[]{"Midnight","Frost","Aurora"},"panel_style","Midnight");
+                infoCard(a,body,"WALLPAPER","Choose the Wallpapers tab to change the background.");
+            }else if("Renderer".equals(current[0])){
+                cardTitle(a,body,"Renderer & GPU","Device information and renderer availability.");
+                infoCard(a,body,"ACTIVE RENDERER",readStaticString("net.kdt.pojavlaunch.Tools","LOCAL_RENDERER","Not reported"));
+                infoCard(a,body,"GPU / DRIVER",readDeviceField("gpuRenderer","Not reported"));
+                infoCard(a,body,"GPU VENDOR",readDeviceField("gpuVendor","Not reported"));
+                infoCard(a,body,"SOC / CHIPSET",readDeviceField("socModel",Build.HARDWARE));
+                infoCard(a,body,"AVAILABLE RENDERERS",readDeviceField("availableRenderers","Use the launcher's renderer selector."));
+                infoCard(a,body,"NOTE","Renderer changes remain in the launcher's supported renderer selector.");
+            }else if("Game".equals(current[0])){
+                cardTitle(a,body,"Minecraft graphics","Changes go to the selected profile options.txt. Close Minecraft before editing.");
+                optionCard(a,body,"Render distance","Lower values reduce world rendering work.",new String[]{"4","6","8","10","12","16"},"render_distance","8");
+                optionCard(a,body,"FPS limit","260 is Minecraft's unlimited setting.",new String[]{"30","45","60","90","120","Unlimited"},"fps_limit","60");
+                optionCard(a,body,"Graphics quality","Fast can reduce visual load.",new String[]{"Fast","Fancy"},"graphics_quality","Fast");
+                optionSwitch(a,body,"V-Sync","Use Minecraft's own frame pacing option.","vsync",false);
+                optionCard(a,body,"Particles","Choose the particle level.",new String[]{"Minimal","Decreased","All"},"particles_level","All");
+                rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
+            }else if("Performance".equals(current[0])){
+                cardTitle(a,body,"Performance profile","Applied by the launcher when the next Minecraft session starts.");
+                LinearLayout modes=horizontal(a);body.addView(modes);
+                String mode=prefs.getString("perfMode","normal");String[] names={"Balanced","Performance","Maximum"};String[] keys={"normal","performance","maximum"};
+                for(int i=0;i<names.length;i++){final String k=keys[i];Button b=chip(a,names[i],k.equals(mode));b.setOnClickListener(v->{prefs.edit().putString("perfMode",k).apply();a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putString("perfMode",k).apply();render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,38),1);bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3));modes.addView(b,bp);}
+                infoCard(a,body,"CURRENT PROFILE",mode.toUpperCase(Locale.ROOT));
+                int fps=readLiveFps();infoCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
+                infoCard(a,body,"FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                infoCard(a,body,"THERMAL",readStaticMethod("net.kdt.pojavlaunch.performance.ThermalGovernor","current","Not available in this APK"));
+                infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
+                infoCard(a,body,"SAFETY","No root access, CPU/GPU overclock, or fake FPS readings.");
+            }else if("Java".equals(current[0])){
+                cardTitle(a,body,"Java runtime & memory","Memory allocation is saved to launcher settings.");
+                int allocation=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024);
+                optionCard(a,body,"RAM allocation","Choose the Java heap for the next launch.",new String[]{"512","768","1024","1536","2048","3072"},"java_ram",String.valueOf(allocation));
+                infoCard(a,body,"CURRENT ALLOCATION",allocation+" MB");
+                infoCard(a,body,"JAVA RUNTIME",readStaticString("net.kdt.pojavlaunch.prefs.LauncherPreferences","PREF_DEFAULT_RUNTIME","Use the selected runtime in launcher settings."));
+                infoCard(a,body,"JAVA ARGUMENTS","Custom JVM arguments remain in the existing Java settings screen.");
+            }else if("Wallpapers".equals(current[0])){
+                cardTitle(a,body,"Game wallpapers","Select a built-in Minecraft background.");
+                String[] names={"bg_hero_minecraft","bg_plantmc_banner","cs_client_hero","img_crafting_table_large","none"};
+                String[] labels={"Minecraft world","PlantMC banner","Client artwork","Crafting table","No wallpaper"};
+                for(int i=0;i<names.length;i++){final String w=names[i];Button b=chip(a,labels[i],w.equals(prefs.getString("wallpaper","bg_hero_minecraft")));b.setOnClickListener(v->{prefs.edit().putString("wallpaper",w).apply();applyWallpaper(a,page,w);render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-1,dp(a,36));bp.topMargin=dp(a,5);body.addView(b,bp);}
+                infoCard(a,body,"PREVIEW","Background sits behind the translucent cards.");
+            }else if("Launcher".equals(current[0])){
+                cardTitle(a,body,"Launcher settings","These switches use existing launcher preference keys.");
+                optionSwitch(a,body,"Java sandbox","Use the launcher's Java sandbox preference.","java_sandbox",true);
+                optionSwitch(a,body,"Alternate surface","Use the launcher's alternate surface preference.","alternate_surface",true);
+                optionSwitch(a,body,"Force English","Use English for launcher UI where supported.","force_english",false);
+                optionSwitch(a,body,"Verify downloads","Verify downloaded files when supported.","verifyManifest",true);
+                infoCard(a,body,"PROFILE SETTINGS","Java path, renderer and game directory stay in the existing profile editor.");
             }
         };
-        for(String tab:TABS){ Button b=chip(a,tab,tab.equals(current[0])); b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,tab,a);render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp); }
-        final String[] railTargets={"Overview","Overview","Graphics","Thermal","Tools"};
-        for(int i=0;i<railItems.length;i++){ final String target=railTargets[i]; railItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,target,a);render[0].run();}); }
+        for(String tab:TABS){Button b=chip(a,tab,tab.equals(current[0]));b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,rightItems,tab,a);render[0].run();});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp);}
+        final String[] railTargets={"Styles","Renderer","Game","Performance","Java"};
+        for(int i=0;i<railItems.length;i++){final String target=railTargets[i];railItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,rightItems,target,a);render[0].run();});}
         final TextView[] rightItems=new TextView[4];
-        String[] rightIcons={"⚙","♙","▦","⌁"};
+        String[] rightIcons={"☕","▧","⚙","♨"};
         for(int i=0;i<rightIcons.length;i++){TextView item=label(a,rightIcons[i],18,MUTED,true);item.setGravity(Gravity.CENTER);item.setBackground(shape(0x44232D3B,0x884B5968,1,dp(a,11)));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,40),dp(a,40));ip.bottomMargin=dp(a,10);rightRail.addView(item,ip);rightItems[i]=item;}
-        final String[] rightTargets={"Tools","Overview","Graphics","Thermal"};
-        for(int i=0;i<rightItems.length;i++){final String target=rightTargets[i];rightItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,target,a);render[0].run();});}
-        updateNavigation(tabs,railItems,current[0],a);
+        final String[] rightTargets={"Java","Wallpapers","Launcher","Performance"};
+        for(int i=0;i<rightItems.length;i++){final String target=rightTargets[i];rightItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,rightItems,target,a);render[0].run();});}
+        updateNavigation(tabs,railItems,rightItems,current[0],a);
         render[0].run();
         final AlertDialog dialog=new AlertDialog.Builder(a).create();
         dialog.setView(page,0,0,0,0);
