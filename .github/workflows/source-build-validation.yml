@@ -34,12 +34,16 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
-            ndk;27.3.13750724
-            cmake;3.22.1
+          packages: platform-tools
+
+      - name: Install source build SDK components
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager --install \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;27.3.13750724" \
+            "cmake;3.22.1"
 
       - name: Prepare isolated COLD LAUNCHER source configuration
         shell: bash
