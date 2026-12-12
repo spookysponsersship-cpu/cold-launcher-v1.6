@@ -84,7 +84,7 @@ public final class PerformanceDashboard {
 
         final String[] current={"Styles"};
         final TextView[] rightItems=new TextView[4];
-        final TextView[] liveFpsValue={null},liveFrameValue={null},liveMedianValue={null},liveThermalValue={null};
+        final TextView[] liveFpsValue={null},liveFrameValue={null},liveMedianValue={null},liveThermalValue={null},liveDeviceValue={null},liveRendererValue={null};
         Runnable[] render=new Runnable[1];
         render[0]=()->{
             body.removeAllViews();
@@ -142,8 +142,8 @@ public final class PerformanceDashboard {
                 liveMedianValue[0]=infoValueCard(a,body,"LIVE SESSION MEDIAN",readLiveMedianFps(a));
                 liveThermalValue[0]=infoValueCard(a,body,"THERMAL",readThermalGovernor(a));
                 infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
-                infoCard(a,body,"DEVICE CAPABILITIES",readDeviceProfile());
-                infoCard(a,body,"RENDERER RECOMMENDATION",readRendererRecommendation(a));
+                liveDeviceValue[0]=infoValueCard(a,body,"DEVICE CAPABILITIES",readDeviceProfile());
+                liveRendererValue[0]=infoValueCard(a,body,"RENDERER RECOMMENDATION",readRendererRecommendation(a));
                 infoCard(a,body,"PREVIOUS SESSION RESULTS",readRecentSessions(a,mode));
                 infoCard(a,body,"SAFETY","No root access or CPU/GPU overclock. Performance requests are limited by Android and thermal protection.");
             }else if("Java".equals(current[0])){
@@ -192,6 +192,8 @@ public final class PerformanceDashboard {
                 if(liveFrameValue[0]!=null)liveFrameValue[0].setText(fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
                 if(liveMedianValue[0]!=null)liveMedianValue[0].setText(readLiveMedianFps(a));
                 if(liveThermalValue[0]!=null)liveThermalValue[0].setText(readThermalGovernor(a));
+                if(liveDeviceValue[0]!=null)liveDeviceValue[0].setText(readDeviceProfile());
+                if(liveRendererValue[0]!=null)liveRendererValue[0].setText(readRendererRecommendation(a));
             }
             HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1000);
         }};
