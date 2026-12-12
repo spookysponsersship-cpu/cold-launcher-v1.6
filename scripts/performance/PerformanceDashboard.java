@@ -11,188 +11,128 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
-import android.graphics.Color;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import java.util.Locale;
 
 public final class PerformanceDashboard {
-    private static final int BG = Color.rgb(9, 7, 17);
-    private static final int PANEL = Color.rgb(23, 16, 34);
-    private static final int PURPLE = Color.rgb(194, 103, 255);
-    private static final int PINK = Color.rgb(255, 91, 190);
-    private static final int WHITE = Color.rgb(246, 239, 255);
-    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    private static final int BG=Color.rgb(8,10,16), PANEL=0xCC151B27, PANEL2=0xDD1B2432;
+    private static final int CYAN=Color.rgb(94,235,225), ORANGE=Color.rgb(255,174,61), WHITE=0xFFF0F5FA, MUTED=0xFF9BA9B8;
+    private static final Handler HANDLER=new Handler(Looper.getMainLooper());
+    private static final String[] TABS={"Overview","Graphics","Thermal","Tools"};
+    private PerformanceDashboard(){}
 
-    private PerformanceDashboard() {}
-
-    public static void show(final Activity activity) {
-        if (activity == null || activity.isFinishing()) return;
-        final LinearLayout root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(activity, 10), dp(activity, 9), dp(activity, 10), dp(activity, 8));
-        root.setBackground(round(BG, PURPLE, dp(activity, 2), dp(activity, 22)));
-
-        TextView heading = text(activity, "COLD LAUNCHER", 16, WHITE, true);
-        root.addView(heading);
-        TextView sub = text(activity, "PERFORMANCE CENTER  •  LIVE DEVICE MONITOR", 8, 0xFFD3A9F2, true);
-        sub.setLetterSpacing(0.08f);
-        LinearLayout.LayoutParams subLp = params(-1, -2);
-        subLp.topMargin = dp(activity, 3);
-        root.addView(sub, subLp);
-
-        LinearLayout metrics = new LinearLayout(activity);
-        metrics.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams metricsLp = params(-1, -2);
-        metricsLp.topMargin = dp(activity, 6);
-        root.addView(metrics, metricsLp);
-
-        TextView fps = metric(activity, "GAME FPS", "Renderer connection pending");
-        TextView frame = metric(activity, "FRAME TIME", "Renderer connection pending");
-        TextView ram = metric(activity, "RAM USAGE", "Reading…");
-        TextView refresh = metric(activity, "DISPLAY REFRESH", "Reading…");
-        TextView thermal = metric(activity, "THERMAL STATUS", "Reading…");
-        TextView battery = metric(activity, "BATTERY TEMPERATURE", "Reading…");
-
-        LinearLayout row1 = row(activity); row1.addView(fps, weight(activity)); row1.addView(frame, weight(activity));
-        LinearLayout row2 = row(activity); row2.addView(ram, weight(activity)); row2.addView(refresh, weight(activity));
-        LinearLayout row3 = row(activity); row3.addView(thermal, weight(activity)); row3.addView(battery, weight(activity));
-        metrics.addView(row1); metrics.addView(row2); metrics.addView(row3);
-
-        TextView modeTitle = text(activity, "PERFORMANCE PROFILE", 11, WHITE, true);
-        LinearLayout.LayoutParams titleLp = params(-1, -2); titleLp.topMargin = dp(activity, 8);
-        root.addView(modeTitle, titleLp);
-        TextView note = text(activity, "Profiles are presets only until connected to game settings.", 8, 0xFFB9AFC4, false);
-        root.addView(note);
-
-        final TextView selected = text(activity, "CURRENT PROFILE: " + getMode(activity).toUpperCase(Locale.US), 11, 0xFFE4B9FF, true);
-        LinearLayout.LayoutParams selectedLp = params(-1, -2); selectedLp.topMargin = dp(activity, 5);
-        root.addView(selected, selectedLp);
-
-        LinearLayout modes = row(activity);
-        String[] names = {"ECO", "BALANCED", "PERFORMANCE", "TURBO"};
-        for (final String name : names) {
-            Button b = new Button(activity);
-            b.setText(name);
-            b.setTextSize(8);
-            b.setAllCaps(false);
-            b.setTextColor(WHITE);
-            b.setPadding(dp(activity, 2), 0, dp(activity, 2), 0);
-            b.setBackground(round(PANEL, name.equals(getMode(activity)) ? PINK : PURPLE, dp(activity, 1), dp(activity, 12)));
-            b.setOnClickListener(v -> {
-                activity.getSharedPreferences("cl_performance", Context.MODE_PRIVATE).edit().putString("profile", name.toLowerCase(Locale.US)).apply();
-                selected.setText("CURRENT PROFILE: " + name);
-                for (int i = 0; i < modes.getChildCount(); i++) {
-                    View child = modes.getChildAt(i);
-                    String label = ((Button) child).getText().toString().toUpperCase(Locale.US);
-                    child.setBackground(round(PANEL, label.equals(name) ? PINK : PURPLE, dp(activity, 1), dp(activity, 12)));
-                }
-            });
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(activity, 34), 1);
-            bp.setMargins(dp(activity, 2), dp(activity, 5), dp(activity, 2), 0);
-            modes.addView(b, bp);
+    public static void show(final Activity a){
+        if(a==null||a.isFinishing()) return;
+        final android.content.SharedPreferences prefs=a.getSharedPreferences("cl_performance",Context.MODE_PRIVATE);
+        final LinearLayout page=new LinearLayout(a); page.setOrientation(LinearLayout.HORIZONTAL);
+        page.setBackgroundColor(BG);
+        LinearLayout rail=new LinearLayout(a); rail.setOrientation(LinearLayout.VERTICAL);
+        rail.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL); rail.setPadding(dp(a,4),dp(a,10),dp(a,4),dp(a,8));
+        rail.setBackgroundColor(0xFF0D131D);
+        LinearLayout.LayoutParams railLp=new LinearLayout.LayoutParams(dp(a,48),-1); page.addView(rail,railLp);
+        String[] icons={"CL","⌂","◈","▤","⚙"};
+        for(int i=0;i<icons.length;i++){
+            TextView ic=label(a,icons[i],i==0?12:17,i==0?CYAN:MUTED,true); ic.setGravity(Gravity.CENTER);
+            ic.setBackground(shape(i==0?0xFF17323A:0x00111111,i==0?CYAN:0x00333333,1,dp(a,10)));
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,36),dp(a,36)); ip.bottomMargin=dp(a,9); rail.addView(ic,ip);
         }
-        root.addView(modes);
+        View spacer=new View(a); rail.addView(spacer,new LinearLayout.LayoutParams(1,0,1));
+        TextView dot=label(a,"●",13,CYAN,true); dot.setGravity(Gravity.CENTER); rail.addView(dot,new LinearLayout.LayoutParams(dp(a,36),dp(a,32)));
 
-        TextView footer = text(activity, "FPS needs the game renderer hook • Device readings update live.", 7, 0xFFAA9BB8, false);
-        LinearLayout.LayoutParams footerLp = params(-1, -2); footerLp.topMargin = dp(activity, 8);
-        root.addView(footer, footerLp);
+        LinearLayout main=new LinearLayout(a); main.setOrientation(LinearLayout.VERTICAL);
+        main.setPadding(dp(a,10),dp(a,8),dp(a,10),dp(a,8));
+        page.addView(main,new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout header=new LinearLayout(a); header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title=label(a,"COLD  /  PERFORMANCE",15,WHITE,true); header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        TextView close=label(a,"✕",18,CYAN,true); close.setGravity(Gravity.CENTER);
+        header.addView(close,new LinearLayout.LayoutParams(dp(a,38),dp(a,34)));
+        main.addView(header);
+        TextView subtitle=label(a,"GAME TUNING  •  DEVICE MONITOR",8,MUTED,true);
+        LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(-1,-2); slp.topMargin=dp(a,2); main.addView(subtitle,slp);
 
-        ScrollView scroll = new ScrollView(activity);
-        scroll.setFillViewport(false);
-        scroll.addView(root);
+        HorizontalScrollView tabsScroll=new HorizontalScrollView(a); tabsScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabs=new LinearLayout(a); tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabsScroll.addView(tabs); LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,dp(a,42)); tlp.topMargin=dp(a,7); main.addView(tabsScroll,tlp);
+        ScrollView bodyScroll=new ScrollView(a); bodyScroll.setFillViewport(false); bodyScroll.setClipToPadding(false);
+        LinearLayout body=new LinearLayout(a); body.setOrientation(LinearLayout.VERTICAL); body.setPadding(0,dp(a,5),0,dp(a,8)); bodyScroll.addView(body);
+        main.addView(bodyScroll,new LinearLayout.LayoutParams(-1,0,1));
 
-        final AlertDialog dialog = new AlertDialog.Builder(activity).create();
-        dialog.setView(scroll, 0, 0, 0, 0);
-        dialog.setOnShowListener(d -> {
-            Window w = dialog.getWindow();
-            if (w != null) {
-                w.setBackgroundDrawableResource(android.R.color.transparent);
-                w.setLayout(Math.min(activity.getResources().getDisplayMetrics().widthPixels - dp(activity, 40), dp(activity, 480)), WindowManager.LayoutParams.WRAP_CONTENT);
-                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-                WindowManager.LayoutParams a = w.getAttributes(); a.dimAmount = 0.72f; w.setAttributes(a);
-            }
-        });
-        dialog.setOnDismissListener(d -> HANDLER.removeCallbacksAndMessages(dialog));
-        dialog.show();
-
-        final Runnable updater = new Runnable() {
-            @Override public void run() {
-                if (!dialog.isShowing() || activity.isFinishing()) return;
-                ram.setText("RAM USAGE\n" + readRam(activity));
-                refresh.setText("DISPLAY REFRESH\n" + readRefresh(activity));
-                thermal.setText("THERMAL STATUS\n" + readThermal(activity));
-                battery.setText("BATTERY TEMPERATURE\n" + readBatteryTemp(activity));
-                HANDLER.postAtTime(this, dialog, android.os.SystemClock.uptimeMillis() + 1000);
+        final String[] current={"Overview"};
+        Runnable[] render=new Runnable[1];
+        render[0]=()->{
+            body.removeAllViews();
+            if("Overview".equals(current[0])){
+                cardTitle(a,body,"Performance profile","Choose a preset for your play session.");
+                LinearLayout profiles=horizontal(a); body.addView(profiles);
+                String[] ps={"Battery","Balanced","Performance","Turbo"};
+                for(String p:ps){ Button b=chip(a,p,p.equals(prefs.getString("profile","Balanced"))); b.setOnClickListener(v->{prefs.edit().putString("profile",p).apply();render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,35),1); bp.setMargins(dp(a,2),dp(a,5),dp(a,2),dp(a,3)); profiles.addView(b,bp); }
+                cardTitle(a,body,"Live device monitor","Values read from Android while this page is open.");
+                LinearLayout r1=horizontal(a); body.addView(r1); metricCard(a,r1,"RAM USED",readRam(a));
+                metricCard(a,r1,"REFRESH RATE",readRefresh(a));
+                LinearLayout r2=horizontal(a); body.addView(r2); metricCard(a,r2,"THERMAL",readThermal(a));
+                metricCard(a,r2,"BATTERY TEMP",readBatteryTemp(a));
+                cardTitle(a,body,"Game status","FPS and frame time need a supported renderer connection.");
+                infoCard(a,body,"FPS  /  FRAME TIME","Waiting for game renderer data — no estimated or fake FPS.");
+            }else if("Graphics".equals(current[0])){
+                cardTitle(a,body,"Graphics & frame pacing","Options are saved as launcher preferences; game integration is a separate step.");
+                optionCard(a,body,"Render distance","Choose a target for Minecraft render distance.",new String[]{"6","8","10","12","16"}, "render_distance","8");
+                optionCard(a,body,"FPS limit","Select a target frame cap.",new String[]{"30","60","90","120","Unlimited"},"fps_limit","60");
+                optionCard(a,body,"Graphics quality","Choose a visual preset.",new String[]{"Fast","Balanced","Fancy"},"graphics_quality","Fast");
+                optionSwitch(a,body,"V-Sync preference","Save your preferred frame pacing option.","vsync",false);
+                optionSwitch(a,body,"Particles preference","Save a lower-particle preference.","low_particles",true);
+            }else if("Thermal".equals(current[0])){
+                cardTitle(a,body,"Thermal & power","Live device readings and safe session preferences.");
+                infoCard(a,body,"THERMAL STATUS",readThermal(a));
+                infoCard(a,body,"BATTERY TEMPERATURE",readBatteryTemp(a));
+                optionSwitch(a,body,"Battery saver reminder","Show a reminder when battery is low.","battery_reminder",true);
+                optionSwitch(a,body,"Thermal pause reminder","Show a reminder if Android reports severe thermal status.","thermal_reminder",true);
+            }else{
+                cardTitle(a,body,"Launcher tools","Settings are stored locally on this device.");
+                infoCard(a,body,"PROFILE",prefs.getString("profile","Balanced"));
+                infoCard(a,body,"FPS MONITOR","Renderer connection is not yet integrated.");
+                infoCard(a,body,"DEVICE CONTROL","No root, overclock, or unsupported system changes are attempted.");
             }
         };
-        HANDLER.post(updater);
+        for(String tab:TABS){ Button b=chip(a,tab,tab.equals(current[0])); b.setOnClickListener(v->{current[0]=tab;for(int i=0;i<tabs.getChildCount();i++){Button x=(Button)tabs.getChildAt(i);x.setBackground(shape(x.getText().toString().equals(tab)?0xFF15323A:0xFF18202B,x.getText().toString().equals(tab)?CYAN:0xFF344353,1,dp(a,15)));x.setTextColor(x.getText().toString().equals(tab)?CYAN:WHITE);}render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,32));bp.rightMargin=dp(a,5);tabs.addView(b,bp); }
+        render[0].run();
+        final AlertDialog dialog=new AlertDialog.Builder(a).create();
+        dialog.setView(page,0,0,0,0);
+        close.setOnClickListener(v->dialog.dismiss());
+        dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.84f;w.setAttributes(at);}});
+        dialog.setOnDismissListener(d->HANDLER.removeCallbacksAndMessages(dialog));
+        dialog.show();
+        final Runnable updater=new Runnable(){public void run(){if(!dialog.isShowing()||a.isFinishing())return;if("Overview".equals(current[0]))render[0].run();HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1500);}};
+        HANDLER.postAtTime(updater,dialog,android.os.SystemClock.uptimeMillis()+1500);
     }
 
-    private static String getMode(Activity a) {
-        return a.getSharedPreferences("cl_performance", Context.MODE_PRIVATE).getString("profile", "balanced");
-    }
-    private static String readRam(Activity a) {
-        try {
-            ActivityManager.MemoryInfo i = new ActivityManager.MemoryInfo();
-            ((ActivityManager)a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(i);
-            long used = i.totalMem - i.availMem;
-            return String.format(Locale.US, "%.1f / %.1f GB", used / 1073741824.0, i.totalMem / 1073741824.0);
-        } catch (Throwable t) { return "Unavailable"; }
-    }
-    private static String readRefresh(Activity a) {
-        try {
-            WindowManager wm = (WindowManager)a.getSystemService(Context.WINDOW_SERVICE);
-            return String.format(Locale.US, "%.0f Hz", wm.getDefaultDisplay().getRefreshRate());
-        } catch (Throwable t) { return "Unavailable"; }
-    }
-    private static String readThermal(Activity a) {
-        if (Build.VERSION.SDK_INT < 29) return "API not supported";
-        try {
-            PowerManager p = (PowerManager)a.getSystemService(Context.POWER_SERVICE);
-            int s = p.getCurrentThermalStatus();
-            String[] labels = {"Nominal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown"};
-            return labels[Math.max(0, Math.min(s, labels.length - 1))];
-        } catch (Throwable t) { return "Unavailable"; }
-    }
-    private static String readBatteryTemp(Activity a) {
-        try {
-            Intent i = a.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-            if (i == null) return "Unavailable";
-            int t = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
-            return t < 0 ? "Unavailable" : String.format(Locale.US, "%.1f °C", t / 10.0);
-        } catch (Throwable t) { return "Unavailable"; }
-    }
-    private static TextView metric(Activity a, String title, String value) {
-        TextView v = text(a, title + "\n" + value, 12, WHITE, true);
-        v.setPadding(dp(a, 7), dp(a, 5), dp(a, 5), dp(a, 5));
-        v.setBackground(round(PANEL, 0xFF7540A1, dp(a, 1), dp(a, 12)));
-        LinearLayout.LayoutParams p = params(-1, dp(a, 48));
-        p.setMargins(dp(a, 2), dp(a, 2), dp(a, 2), dp(a, 2));
-        v.setLayoutParams(p);
-        return v;
-    }
-    private static LinearLayout row(Activity a) {
-        LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams p = params(-1, -2); p.topMargin = dp(a, 2); l.setLayoutParams(p); return l;
-    }
-    private static LinearLayout.LayoutParams weight(Activity a) { return new LinearLayout.LayoutParams(0, dp(a, 48), 1); }
-    private static TextView text(Context c, String s, float size, int color, boolean bold) {
-        TextView t = new TextView(c); t.setText(s); t.setTextSize(size); t.setTextColor(color);
-        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL); return t;
-    }
-    private static LinearLayout.LayoutParams params(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
-    private static int dp(Context c, float v) { return (int)(v * c.getResources().getDisplayMetrics().density + 0.5f); }
-    private static GradientDrawable round(int color, int stroke, int width, int radius) {
-        GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(radius);
-        d.setStroke(width, stroke); return d;
-    }
+    private static void cardTitle(Activity a,LinearLayout root,String title,String desc){TextView t=label(a,title,13,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,7);root.addView(t,p);TextView d=label(a,desc,9,MUTED,false);root.addView(d);}
+    private static void infoCard(Activity a,LinearLayout root,String title,String value){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,4);c.addView(v,p);}
+    private static void metricCard(Activity a,LinearLayout row,String title,String value){LinearLayout c=card(a);row.addView(c,new LinearLayout.LayoutParams(0,dp(a,64),1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-1);c.setPadding(dp(a,8),dp(a,6),dp(a,6),dp(a,5));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,5);c.addView(v,vp);}
+    private static void optionSwitch(Activity a,LinearLayout root,String title,String desc,String key,boolean def){LinearLayout c=card(a);root.addView(c,cardLp(a));LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);c.addView(row);LinearLayout tx=new LinearLayout(a);tx.setOrientation(LinearLayout.VERTICAL);row.addView(tx,new LinearLayout.LayoutParams(0,-2,1));tx.addView(label(a,title,11,WHITE,true));tx.addView(label(a,desc,8,MUTED,false));Switch sw=new Switch(a);sw.setButtonTintList(null);sw.setChecked(a.getSharedPreferences("cl_performance",0).getBoolean(key,def));sw.setOnCheckedChangeListener((v,on)->a.getSharedPreferences("cl_performance",0).edit().putBoolean(key,on).apply());row.addView(sw);}
+    private static void optionCard(Activity a,LinearLayout root,String title,String desc,String[] values,String key,String def){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,11,WHITE,true));c.addView(label(a,desc,8,MUTED,false));LinearLayout choices=horizontal(a);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(a,32));p.topMargin=dp(a,5);c.addView(choices,p);String selected=a.getSharedPreferences("cl_performance",0).getString(key,def);for(String value:values){Button b=chip(a,value,value.equals(selected));b.setOnClickListener(v->{a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();for(int i=0;i<choices.getChildCount();i++){Button x=(Button)choices.getChildAt(i);boolean on=x.getText().toString().equals(value);x.setBackground(shape(on?0xFF4B321B:0xFF18202B,on?ORANGE:0xFF344353,1,dp(a,13)));x.setTextColor(on?ORANGE:WHITE);}});LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,30),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);}}
+    private static LinearLayout card(Activity a){LinearLayout c=new LinearLayout(a);c.setOrientation(LinearLayout.VERTICAL);c.setPadding(dp(a,9),dp(a,7),dp(a,9),dp(a,7));c.setBackground(shape(PANEL2,0xFF344353,1,dp(a,11)));return c;}
+    private static LinearLayout.LayoutParams cardLp(Activity a){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,5);return p;}
+    private static LinearLayout horizontal(Activity a){LinearLayout l=new LinearLayout(a);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    private static Button chip(Activity a,String s,boolean selected){Button b=new Button(a);b.setText(s);b.setTextSize(8);b.setAllCaps(false);b.setMinHeight(0);b.setMinimumHeight(0);b.setPadding(dp(a,7),0,dp(a,7),0);b.setTextColor(selected?CYAN:WHITE);b.setBackground(shape(selected?0xFF15323A:0xFF18202B,selected?CYAN:0xFF344353,1,dp(a,15)));return b;}
+    private static TextView label(Context c,String s,float size,int color,boolean bold){TextView t=new TextView(c);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);return t;}
+    private static GradientDrawable shape(int color,int stroke,int width,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);d.setStroke(width,stroke);return d;}
+    private static int dp(Context c,float v){return (int)(v*c.getResources().getDisplayMetrics().density+0.5f);}
+    private static String readRam(Activity a){try{ActivityManager.MemoryInfo i=new ActivityManager.MemoryInfo();((ActivityManager)a.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(i);return String.format(Locale.US,"%.1f / %.1f GB",(i.totalMem-i.availMem)/1073741824.0,i.totalMem/1073741824.0);}catch(Throwable t){return "Unavailable";}}
+    private static String readRefresh(Activity a){try{return String.format(Locale.US,"%.0f Hz",((WindowManager)a.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRefreshRate());}catch(Throwable t){return "Unavailable";}}
+    private static String readThermal(Activity a){if(Build.VERSION.SDK_INT<29)return "API not supported";try{int s=((PowerManager)a.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus();String[] v={"Nominal","Light","Moderate","Severe","Critical","Emergency","Shutdown"};return v[Math.max(0,Math.min(s,v.length-1))];}catch(Throwable t){return "Unavailable";}}
+    private static String readBatteryTemp(Activity a){try{Intent i=a.registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(i==null)return "Unavailable";int t=i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,-1);return t<0?"Unavailable":String.format(Locale.US,"%.1f °C",t/10.0);}catch(Throwable t){return "Unavailable";}}
 }
