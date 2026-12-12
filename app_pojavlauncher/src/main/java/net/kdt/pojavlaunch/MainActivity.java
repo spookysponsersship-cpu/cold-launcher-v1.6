@@ -12,6 +12,7 @@ import static org.lwjgl.glfw.CallbackBridge.windowHeight;
 import static org.lwjgl.glfw.CallbackBridge.windowWidth;
 
 import android.app.Activity;
+import android.media.projection.MediaProjectionManager;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -326,6 +327,7 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
                     case 3: openQuickSettings(); break;
                     case 4: openCustomControls(); break;
                     case 5: openResourceBrowser(); break; // user req: packs/shaders without leaving the game
+                    case 6: requestScreenRecording(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -833,6 +835,26 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
 
+        if (requestCode == 982) {
+            if (resultCode == Activity.RESULT_OK && data != null) {
+                Intent recorder = new Intent(this, net.kdt.pojavlaunch.services.ScreenRecorderService.class);
+                recorder.setAction(net.kdt.pojavlaunch.services.ScreenRecorderService.ACTION_START);
+                recorder.putExtra(net.kdt.pojavlaunch.services.ScreenRecorderService.EXTRA_RESULT_CODE, resultCode);
+                recorder.putExtra(net.kdt.pojavlaunch.services.ScreenRecorderService.EXTRA_RESULT_DATA, data);
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(recorder);
+                    else startService(recorder);
+                    Toast.makeText(this, "Screen recording started. Stop it from the recording notification.", Toast.LENGTH_LONG).show();
+                } catch (Throwable error) {
+                    Log.e("MainActivity", "Unable to start screen recorder", error);
+                    Toast.makeText(this, "Could not start screen recording: " + error.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            } else {
+                Toast.makeText(this, "Screen recording permission was cancelled.", Toast.LENGTH_SHORT).show();
+            }
+            return;
+        }
+
         if (requestCode == 1 && resultCode == Activity.RESULT_OK) {
             // Reload PREF_DEFAULTCTRL_PATH
             // If the storage root got unmounted/unreadable we won't be able to load the file anyway,
@@ -844,6 +866,19 @@ public class MainActivity extends BaseActivity implements ControlButtonMenuListe
             } catch (IOException e) {
                 e.printStackTrace();
             }
+        }
+    }
+
+
+    /** Requests Android's explicit screen-capture consent for each recording session. */
+    private void requestScreenRecording() {
+        try {
+            MediaProjectionManager manager = (MediaProjectionManager) getSystemService(Context.MEDIA_PROJECTION_SERVICE);
+            if (manager == null) throw new IllegalStateException("Screen recording is not available on this device");
+            startActivityForResult(manager.createScreenCaptureIntent(), 982);
+        } catch (Throwable error) {
+            Log.e("MainActivity", "Screen recording permission request failed", error);
+            Toast.makeText(this, "Screen recorder unavailable: " + error.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
