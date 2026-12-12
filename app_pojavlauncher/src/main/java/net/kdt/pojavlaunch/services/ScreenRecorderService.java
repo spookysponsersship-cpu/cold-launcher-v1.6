@@ -108,13 +108,7 @@ public final class ScreenRecorderService extends Service {
     private void startCapture() throws Exception {
         DisplayMetrics metrics = new DisplayMetrics();
         WindowManager wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-        if (Build.VERSION.SDK_INT >= 30) {
-            android.view.Display display = getDisplay();
-            if (display == null) display = wm.getDefaultDisplay();
-            display.getRealMetrics(metrics);
-        } else {
-            wm.getDefaultDisplay().getRealMetrics(metrics);
-        }
+        wm.getDefaultDisplay().getRealMetrics(metrics);
         int width = Math.max(2, metrics.widthPixels & ~1);
         int height = Math.max(2, metrics.heightPixels & ~1);
         int density = metrics.densityDpi;
