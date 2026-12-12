@@ -3,6 +3,8 @@
     <!-- App name part -->
     <string name="app_name" translatable="false">CS Launcher Plus</string>
 
+    <string name="recorder_screen_title">Screen Recorder</string>
+
     <!-- Action bar part -->
 
     <!-- Languages list part -->
