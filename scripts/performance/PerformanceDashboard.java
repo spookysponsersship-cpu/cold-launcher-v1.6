@@ -62,9 +62,9 @@ public final class PerformanceDashboard {
         TextView thermal = metric(activity, "THERMAL STATUS", "Reading…");
         TextView battery = metric(activity, "BATTERY TEMPERATURE", "Reading…");
 
-        LinearLayout row1 = row(activity); row1.addView(fps, weight()); row1.addView(frame, weight());
-        LinearLayout row2 = row(activity); row2.addView(ram, weight()); row2.addView(refresh, weight());
-        LinearLayout row3 = row(activity); row3.addView(thermal, weight()); row3.addView(battery, weight());
+        LinearLayout row1 = row(activity); row1.addView(fps, weight(activity)); row1.addView(frame, weight(activity));
+        LinearLayout row2 = row(activity); row2.addView(ram, weight(activity)); row2.addView(refresh, weight(activity));
+        LinearLayout row3 = row(activity); row3.addView(thermal, weight(activity)); row3.addView(battery, weight(activity));
         metrics.addView(row1); metrics.addView(row2); metrics.addView(row3);
 
         TextView modeTitle = text(activity, "PERFORMANCE PROFILE", 13, WHITE, true);
@@ -184,8 +184,7 @@ public final class PerformanceDashboard {
         LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams p = params(-1, -2); p.topMargin = dp(a, 2); l.setLayoutParams(p); return l;
     }
-    private static LinearLayout.LayoutParams weight() { return new LinearLayout.LayoutParams(0, dpStatic(76), 1); }
-    private static int dpStatic(float x) { return (int)(x * 1.0f + 0.5f); }
+    private static LinearLayout.LayoutParams weight(Activity a) { return new LinearLayout.LayoutParams(0, dp(a, 76), 1); }
     private static TextView text(Context c, String s, float size, int color, boolean bold) {
         TextView t = new TextView(c); t.setText(s); t.setTextSize(size); t.setTextColor(color);
         t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL); return t;
