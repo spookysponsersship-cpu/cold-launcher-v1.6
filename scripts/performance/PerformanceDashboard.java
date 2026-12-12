@@ -123,7 +123,12 @@ public final class PerformanceDashboard {
                 optionSwitch(a,body,"Entity shadows","Disable entity shadows to reduce visual work.","entity_shadows",true);
                 optionSwitch(a,body,"Smooth lighting","Toggle ambient occlusion in supported Minecraft versions.","smooth_lighting",true);
                 optionCard(a,body,"Particles","Choose the particle level.",new String[]{"Minimal","Decreased","All"},"particles_level","All");
-                rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
+                cardTitle(a,body,"Quick optimization presets","Applies supported Minecraft options to the selected profile. Close the game first.");
+                LinearLayout presets=horizontal(a);body.addView(presets);
+                addPresetButton(a,presets,"Battery Saver",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"4","4","0","fast","false","2","false","false"});
+                addPresetButton(a,presets,"Balanced",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"8","6","2","fast","false","1","false","false"});
+                addPresetButton(a,presets,"FPS Focus",new String[]{"renderDistance","simulationDistance","mipmapLevels","graphicsMode","fancyGraphics","particles","clouds","entityShadows"},new String[]{"6","4","0","fast","false","2","false","false"});
+                rangeCard(a,body,"Dynamic resolution","Launcher render scale; lower scale reduces pixel workload. Applies to the next game launch.",50,100,5,"resolutionRatio",100,"cslauncher_settings");
             }else if("Performance".equals(current[0])){
                 cardTitle(a,body,"Performance profile","Applied by the launcher when the next Minecraft session starts.");
                 LinearLayout modes=horizontal(a);body.addView(modes);
@@ -132,17 +137,22 @@ public final class PerformanceDashboard {
                 infoCard(a,body,"CURRENT PROFILE",mode.toUpperCase(Locale.ROOT));
                 int fps=readLiveFps();
                 liveFpsValue[0]=infoValueCard(a,body,"LIVE FPS",fps>0?fps+" FPS":"Waiting for live Minecraft renderer data.");
-                liveFrameValue[0]=infoValueCard(a,body,"FRAME TIME",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                liveFrameValue[0]=infoValueCard(a,body,"AVERAGE FRAME INTERVAL",fps>0?String.format(Locale.US,"%.1f ms",1000f/fps):"Unavailable until Minecraft is rendering.");
+                infoCard(a,body,"LIVE SESSION MEDIAN",readLiveMedianFps(a));
                 liveThermalValue[0]=infoValueCard(a,body,"THERMAL",readThermalGovernor(a));
                 infoCard(a,body,"DEVICE POLICY",readPolicyDescription(a));
-                infoCard(a,body,"SAFETY","No root access, CPU/GPU overclock, or fake FPS readings.");
+                infoCard(a,body,"DEVICE CAPABILITIES",readDeviceProfile());
+                infoCard(a,body,"RENDERER RECOMMENDATION",readRendererRecommendation(a));
+                infoCard(a,body,"PREVIOUS SESSION RESULTS",readRecentSessions(a,mode));
+                infoCard(a,body,"SAFETY","No root access or CPU/GPU overclock. Performance requests are limited by Android and thermal protection.");
             }else if("Java".equals(current[0])){
                 cardTitle(a,body,"Java runtime & memory","Memory allocation is saved to launcher settings.");
                 int allocation=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024);
                 optionCard(a,body,"RAM allocation","Choose the Java heap for the next launch.",new String[]{"512","768","1024","1536","2048","3072"},"java_ram",String.valueOf(allocation));
                 infoCard(a,body,"CURRENT ALLOCATION",allocation+" MB");
                 infoCard(a,body,"JAVA RUNTIME",readStaticString("net.kdt.pojavlaunch.prefs.LauncherPreferences","PREF_DEFAULT_RUNTIME","Use the selected runtime in launcher settings."));
-                infoCard(a,body,"JAVA ARGUMENTS","Custom JVM arguments remain in the existing Java settings screen.");
+                infoCard(a,body,"JAVA POLICY",readJvmPolicy(a));
+                infoCard(a,body,"JAVA ARGUMENTS","Custom JVM arguments remain in the existing Java settings screen. Unverified experimental flags stay off.");
             }else if("Wallpapers".equals(current[0])){
                 cardTitle(a,body,"Game wallpapers","Select a built-in Minecraft background.");
                 String[] names={"bg_hero_minecraft","bg_plantmc_banner","cs_client_hero","img_crafting_table_large","none"};
@@ -219,7 +229,7 @@ public final class PerformanceDashboard {
         if("vsync".equals(key))initial="true".equals(readOption(a,"vsync","false"));
         if("clouds".equals(key))initial="true".equals(readOption(a,"clouds","true"));
         if("entity_shadows".equals(key))initial="true".equals(readOption(a,"entityShadows","true"));
-        if("smooth_lighting".equals(key))initial=!"0".equals(readOption(a,"ao","1"));
+        if("smooth_lighting".equals(key))initial=!"false".equalsIgnoreCase(readOption(a,"ao","true"))&&!"0".equals(readOption(a,"ao","true"));
         if("low_particles".equals(key))initial=!"0".equals(readOption(a,"particles","1"));
         if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_"))initial=a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getBoolean(key,def);
         sw.setChecked(initial);
@@ -228,7 +238,7 @@ public final class PerformanceDashboard {
             if("vsync".equals(key))writeOption(a,"vsync",on?"true":"false");
             if("clouds".equals(key))writeOption(a,"clouds",on?"true":"false");
             if("entity_shadows".equals(key))writeOption(a,"entityShadows",on?"true":"false");
-            if("smooth_lighting".equals(key))writeOption(a,"ao",on?"1":"0");
+            if("smooth_lighting".equals(key))writeOption(a,"ao",on?"true":"false");
             if("low_particles".equals(key))writeOption(a,"particles",on?"2":"0");
             if("java_sandbox".equals(key)||"alternate_surface".equals(key)||"force_english".equals(key)||"verifyManifest".equals(key)||key.startsWith("mg_renderer_")){a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).edit().putBoolean(key,on).apply();if(key.startsWith("mg_renderer_"))writeRendererConfig();}
         });row.addView(sw);
@@ -261,6 +271,26 @@ public final class PerformanceDashboard {
             LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,dp(a,32),1);bp.setMargins(dp(a,2),0,dp(a,2),0);choices.addView(b,bp);
         }
     }
+    private static void addPresetButton(Activity a,LinearLayout row,String name,String[] keys,String[] values){
+        Button b=chip(a,name,false);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(a,34),1);lp.setMargins(dp(a,2),dp(a,4),dp(a,2),dp(a,4));row.addView(b,lp);
+        b.setOnClickListener(v->{LinkedHashMap<String,String> changes=new LinkedHashMap<>();for(int i=0;i<keys.length;i++)changes.put(keys[i],values[i]);writeOptions(a,changes);Toast.makeText(a,name+" preset saved for next launch",Toast.LENGTH_SHORT).show();});
+    }
+    private static void writeOptions(Activity a,Map<String,String> changes){
+        String activityName=a.getClass().getName().toLowerCase(Locale.ROOT);if(activityName.contains("gameactivity")){Toast.makeText(a,"Close Minecraft before changing graphics options.",Toast.LENGTH_SHORT).show();return;}
+        File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");BufferedReader r=null;
+        try{
+            LinkedHashMap<String,String> values=new LinkedHashMap<>();if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0)values.put("\\u0000raw"+values.size(),line);else values.put(line.substring(0,ix),line.substring(ix+1));}}
+            for(Map.Entry<String,String> e:changes.entrySet())values.put(e.getKey(),e.getValue());
+            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet()){if(e.getKey().startsWith("\\u0000raw"))data.append(e.getValue());else data.append(e.getKey()).append(':').append(e.getValue());data.append('\\n');}out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
+            if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
+        }catch(Throwable t){try{tmp.delete();}catch(Throwable ignored){}Toast.makeText(a,"Could not save game options: "+t.getClass().getSimpleName(),Toast.LENGTH_SHORT).show();}
+        finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
+    }
+    private static String readLiveMedianFps(Activity a){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.FrameSampleCollector");Object v=c.getMethod("liveMedianFps").invoke(null);int fps=v instanceof Integer?(Integer)v:-1;return fps>0?fps+" FPS median (live session)":"Collecting real frame samples…";}catch(Throwable ignored){return "Live sample unavailable until Minecraft starts rendering.";}}
+    private static String readRecentSessions(Activity a,String mode){try{Class<?> c=Class.forName("net.kdt.pojavlaunch.performance.SessionStats");String renderer=readStaticString("net.kdt.pojavlaunch.Tools","LOCAL_RENDERER","");Object v=c.getMethod("describeRecent",Context.class,String.class,String.class).invoke(null,a,renderer,mode);String value=String.valueOf(v);return value.isEmpty()?"No completed 30-second session recorded yet.":value;}catch(Throwable ignored){return "Session history unavailable in this build.";}}
+    private static String readRendererRecommendation(Activity a){try{Class<?> d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability");Object cap=d.getMethod("current").invoke(null);Class<?> r=Class.forName("net.kdt.pojavlaunch.performance.RendererPolicy");return String.valueOf(r.getMethod("recommendationText",Context.class,d).invoke(null,a,cap));}catch(Throwable ignored){return "No device-specific renderer recommendation available yet.";}}
+    private static String readDeviceProfile(){try{Class<?> d=Class.forName("net.kdt.pojavlaunch.performance.DeviceCapability");Object cap=d.getMethod("current").invoke(null);return String.valueOf(d.getMethod("describe").invoke(cap));}catch(Throwable ignored){return "Device profile unavailable.";}}
+    private static String readJvmPolicy(Activity a){try{Class<?> p=Class.forName("net.kdt.pojavlaunch.performance.PerformancePolicy");Object policy=p.getMethod("current").invoke(null);if(policy==null)return "Policy is resolved when Minecraft starts.";Class<?> j=Class.forName("net.kdt.pojavlaunch.performance.JvmPolicy");Object flags=j.getMethod("flagsFor",p).invoke(null,policy);return "Resolved JVM arguments: "+String.valueOf(flags);}catch(Throwable ignored){return "JVM policy details appear after launch policy is resolved.";}}
     private static File gameDirectory(Activity a){
         try{
             Class<?> profiles=Class.forName("net.kdt.pojavlaunch.value.launcherprofiles.LauncherProfiles");
@@ -281,9 +311,9 @@ public final class PerformanceDashboard {
         File dir=gameDirectory(a),f=new File(dir,"options.txt"),tmp=new File(dir,"options.txt.cltmp");
         BufferedReader r=null;LinkedHashMap<String,String> values=new LinkedHashMap<>();boolean found=false;
         try{
-            if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0)continue;String k=line.substring(0,ix);if(k.equals(key)){values.put(k,value);found=true;}else values.put(k,line.substring(ix+1));}}
+            if(f.isFile()){r=new BufferedReader(new InputStreamReader(new FileInputStream(f),"UTF-8"));String line;while((line=r.readLine())!=null){int ix=line.indexOf(':');if(ix<=0){values.put("\\u0000raw"+values.size(),line);continue;}String k=line.substring(0,ix);if(k.equals(key)){values.put(k,value);found=true;}else values.put(k,line.substring(ix+1));}}
             if(!found)values.put(key,value);
-            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet())data.append(e.getKey()).append(':').append(e.getValue()).append('\n');out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
+            FileOutputStream out=new FileOutputStream(tmp);StringBuilder data=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet()){if(e.getKey().startsWith("\\u0000raw"))data.append(e.getValue());else data.append(e.getKey()).append(':').append(e.getValue());data.append('\n');}out.write(data.toString().getBytes("UTF-8"));out.flush();out.getFD().sync();out.close();
             if(f.exists()&&!f.delete())throw new java.io.IOException("Cannot replace options.txt");if(!tmp.renameTo(f))throw new java.io.IOException("Cannot commit options.txt");
         }catch(Throwable ignored){try{tmp.delete();}catch(Throwable ignored2){}}finally{try{if(r!=null)r.close();}catch(Throwable ignored){}}
     }
