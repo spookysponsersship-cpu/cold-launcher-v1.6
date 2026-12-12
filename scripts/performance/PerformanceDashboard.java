@@ -211,6 +211,7 @@ public final class PerformanceDashboard {
         if("java_ram".equals(key))selected=String.valueOf(a.getSharedPreferences("cslauncher_settings",Context.MODE_PRIVATE).getInt("allocation",1024));
         for(String value:values){
             Button b=chip(a,value,value.equals(selected));
+            if(value.equals(selected)){b.setBackground(shape(0xFF4B321B,ORANGE,1,dp(a,13)));b.setTextColor(ORANGE);}
             b.setOnClickListener(v->{
                 a.getSharedPreferences("cl_performance",0).edit().putString(key,value).apply();
                 if("render_distance".equals(key))writeOption(a,"renderDistance",value);
