@@ -29,7 +29,7 @@ import android.widget.TextView;
 import java.util.Locale;
 
 public final class PerformanceDashboard {
-    private static final int BG=Color.rgb(8,10,16), PANEL=0xCC151B27, PANEL2=0xDD1B2432;
+    private static final int BG=0xB8080A10, PANEL=0xA8151B27, PANEL2=0xB91B2432;
     private static final int CYAN=Color.rgb(94,235,225), ORANGE=Color.rgb(255,174,61), WHITE=0xFFF0F5FA, MUTED=0xFF9BA9B8;
     private static final Handler HANDLER=new Handler(Looper.getMainLooper());
     private static final String[] TABS={"Overview","Graphics","Thermal","Tools"};
@@ -45,10 +45,13 @@ public final class PerformanceDashboard {
         rail.setBackgroundColor(0xFF0D131D);
         LinearLayout.LayoutParams railLp=new LinearLayout.LayoutParams(dp(a,48),-1); page.addView(rail,railLp);
         String[] icons={"CL","⌂","◈","▤","⚙"};
+        final TextView[] railItems=new TextView[icons.length];
         for(int i=0;i<icons.length;i++){
-            TextView ic=label(a,icons[i],i==0?12:17,i==0?CYAN:MUTED,true); ic.setGravity(Gravity.CENTER);
-            ic.setBackground(shape(i==0?0xFF17323A:0x00111111,i==0?CYAN:0x00333333,1,dp(a,10)));
-            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,36),dp(a,36)); ip.bottomMargin=dp(a,9); rail.addView(ic,ip);
+            TextView ic=label(a,icons[i],i==0?12:18,i==0?CYAN:MUTED,true); ic.setGravity(Gravity.CENTER);
+            ic.setBackground(shape(i==0?0xFF17323A:0x44232D3B,i==0?CYAN:0x884B5968,1,dp(a,11)));
+            ic.setClickable(true); ic.setFocusable(true);
+            LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(a,40),dp(a,40)); ip.bottomMargin=dp(a,10); rail.addView(ic,ip);
+            railItems[i]=ic;
         }
         View spacer=new View(a); rail.addView(spacer,new LinearLayout.LayoutParams(1,0,1));
         TextView dot=label(a,"●",13,CYAN,true); dot.setGravity(Gravity.CENTER); rail.addView(dot,new LinearLayout.LayoutParams(dp(a,36),dp(a,32)));
@@ -107,18 +110,34 @@ public final class PerformanceDashboard {
                 infoCard(a,body,"DEVICE CONTROL","No root, overclock, or unsupported system changes are attempted.");
             }
         };
-        for(String tab:TABS){ Button b=chip(a,tab,tab.equals(current[0])); b.setOnClickListener(v->{current[0]=tab;for(int i=0;i<tabs.getChildCount();i++){Button x=(Button)tabs.getChildAt(i);x.setBackground(shape(x.getText().toString().equals(tab)?0xFF15323A:0xFF18202B,x.getText().toString().equals(tab)?CYAN:0xFF344353,1,dp(a,15)));x.setTextColor(x.getText().toString().equals(tab)?CYAN:WHITE);}render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,32));bp.rightMargin=dp(a,5);tabs.addView(b,bp); }
+        for(String tab:TABS){ Button b=chip(a,tab,tab.equals(current[0])); b.setOnClickListener(v->{current[0]=tab;updateNavigation(tabs,railItems,tab,a);render[0].run();}); LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(-2,dp(a,36));bp.rightMargin=dp(a,6);tabs.addView(b,bp); }
+        final String[] railTargets={"Overview","Overview","Graphics","Thermal","Tools"};
+        for(int i=0;i<railItems.length;i++){ final String target=railTargets[i]; railItems[i].setOnClickListener(v->{current[0]=target;updateNavigation(tabs,railItems,target,a);render[0].run();}); }
+        updateNavigation(tabs,railItems,current[0],a);
         render[0].run();
         final AlertDialog dialog=new AlertDialog.Builder(a).create();
         dialog.setView(page,0,0,0,0);
         close.setOnClickListener(v->dialog.dismiss());
-        dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.84f;w.setAttributes(at);}});
+        dialog.setOnShowListener(d->{Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(WindowManager.LayoutParams.MATCH_PARENT,WindowManager.LayoutParams.MATCH_PARENT);w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);WindowManager.LayoutParams at=w.getAttributes();at.dimAmount=0.46f;w.setAttributes(at);}});
         dialog.setOnDismissListener(d->HANDLER.removeCallbacksAndMessages(dialog));
         dialog.show();
         final Runnable updater=new Runnable(){public void run(){if(!dialog.isShowing()||a.isFinishing())return;if("Overview".equals(current[0]))render[0].run();HANDLER.postAtTime(this,dialog,android.os.SystemClock.uptimeMillis()+1500);}};
         HANDLER.postAtTime(updater,dialog,android.os.SystemClock.uptimeMillis()+1500);
     }
 
+    private static void updateNavigation(LinearLayout tabs,TextView[] railItems,String selected,Activity a){
+        for(int i=0;i<tabs.getChildCount();i++){
+            Button b=(Button)tabs.getChildAt(i); boolean on=b.getText().toString().equals(selected);
+            b.setBackground(shape(on?0xCC15323A:0x77232D3B,on?CYAN:0x994B5968,1,dp(a,16)));
+            b.setTextColor(on?CYAN:WHITE);
+        }
+        String[] targets={"Overview","Overview","Graphics","Thermal","Tools"};
+        for(int i=1;i<railItems.length;i++){
+            boolean on=targets[i].equals(selected); TextView item=railItems[i];
+            item.setTextColor(on?CYAN:MUTED);
+            item.setBackground(shape(on?0xCC15323A:0x44232D3B,on?CYAN:0x884B5968,1,dp(a,11)));
+        }
+    }
     private static void cardTitle(Activity a,LinearLayout root,String title,String desc){TextView t=label(a,title,13,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,7);root.addView(t,p);TextView d=label(a,desc,9,MUTED,false);root.addView(d);}
     private static void infoCard(Activity a,LinearLayout root,String title,String value){LinearLayout c=card(a);root.addView(c,cardLp(a));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(a,4);c.addView(v,p);}
     private static void metricCard(Activity a,LinearLayout row,String title,String value){LinearLayout c=card(a);row.addView(c,new LinearLayout.LayoutParams(0,dp(a,64),1));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-1);c.setPadding(dp(a,8),dp(a,6),dp(a,6),dp(a,5));c.addView(label(a,title,8,CYAN,true));TextView v=label(a,value,11,WHITE,true);LinearLayout.LayoutParams vp=new LinearLayout.LayoutParams(-1,-2);vp.topMargin=dp(a,5);c.addView(v,vp);}
