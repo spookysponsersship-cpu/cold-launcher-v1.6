@@ -1310,6 +1310,17 @@ public final class Tools {
                 }
             }
 
+            // The launcher ships Android-patched LWJGL jars and modules in
+            // its selected internal LWJGL bundle. Never append upstream desktop
+            // LWJGL jars from a cached Minecraft version: they can advertise
+            // linux/x64 natives on an arm64 Android runtime and shadow the
+            // Android-compatible classes.
+            if (libItem.name.startsWith("org.lwjgl:") ||
+                    libItem.name.startsWith("org.lwjgl.lwjgl:")) {
+                Log.d(APP_NAME, "Using bundled Android LWJGL; skipped classpath entry " + libItem.name);
+                continue;
+            }
+
             String libPath = Tools.DIR_HOME_LIBRARY + "/" + artifactToPath(libItem);
             if (!FileUtils.exists(libPath)) {
                 Log.d(APP_NAME, "Ignored non-exists file: " + libPath);
