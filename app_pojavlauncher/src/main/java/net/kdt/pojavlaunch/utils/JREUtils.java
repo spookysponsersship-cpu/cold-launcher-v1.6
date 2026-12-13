@@ -615,6 +615,21 @@ public class JREUtils {
         userArgs.add("-Djna.tmpdir=" + jnaTempDir.getAbsolutePath());
         Logger.appendToLog("JNA private temp directory: " + jnaTempDir.getAbsolutePath());
 
+        // LWJGL's SharedLibraryLoader checks this explicit directory before
+        // trying to extract a desktop native from the classpath. Point it at
+        // the Android ABI-specific native bundle selected by Tools.
+        if (Tools.lwjglNativesDir != null) {
+            purgeArg(userArgs, "-Dorg.lwjgl.librarypath");
+            purgeArg(JVMArgs, "-Dorg.lwjgl.librarypath");
+            File lwjglNativeDir = new File(Tools.lwjglNativesDir);
+            Logger.appendToLog("LWJGL Android native directory: " + lwjglNativeDir.getAbsolutePath()
+                    + " exists=" + lwjglNativeDir.isDirectory()
+                    + " liblwjgl.so=" + new File(lwjglNativeDir, "liblwjgl.so").isFile());
+            userArgs.add("-Dorg.lwjgl.librarypath=" + lwjglNativeDir.getAbsolutePath());
+        } else {
+            Logger.appendToLog("WARNING: LWJGL native directory was not initialized before JVM launch");
+        }
+
         userArgs.addAll(JVMArgs);
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg,LauncherPreferences.PREF_RAM_ALLOCATION), Toast.LENGTH_SHORT).show());
         System.out.println(JVMArgs);
