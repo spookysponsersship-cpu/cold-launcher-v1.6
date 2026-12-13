@@ -633,9 +633,18 @@ public class JREUtils {
         String resolvFile;
         resolvFile = new File(Tools.DIR_DATA,"resolv.conf").getAbsolutePath();
 
+        // JNA extracts its JNI bridge before OSHI queries hardware. External-storage
+        // cache paths are not loadable from Android's app linker namespace (API 29+).
+        // Keep JNA's extraction directory inside this app's private internal cache.
+        File jnaTempDir = new File(ctx.getCacheDir(), "jna");
+        if (!jnaTempDir.exists() && !jnaTempDir.mkdirs()) {
+            Log.w("JREUtils", "Unable to create private JNA temp directory: " + jnaTempDir);
+        }
+
         ArrayList<String> overridableArguments = new ArrayList<>(Arrays.asList(
                 "-Djava.home=" + runtimeHome,
                 "-Djava.io.tmpdir=" + Tools.DIR_CACHE.getAbsolutePath(),
+                "-Djna.tmpdir=" + jnaTempDir.getAbsolutePath(),
                 "-Djna.boot.library.path=" + NATIVE_LIB_DIR,
                 "-Duser.home=" + Tools.DIR_GAME_HOME,
                 "-Duser.language=" + System.getProperty("user.language"),
