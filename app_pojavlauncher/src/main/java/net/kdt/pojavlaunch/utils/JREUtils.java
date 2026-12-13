@@ -329,7 +329,24 @@ public class JREUtils {
             envMap.put("POJAV_LOAD_TURNIP", "1");
         }
 
-        readCustomEnv(envMap); // Must be last so it overrides anything the user sets for obvious reasons.
+        readCustomEnv(envMap); // Load user environment first; Android-critical JNA path is enforced below.
+
+        // JAVA_TOOL_OPTIONS is consumed by HotSpot during VM startup. This is
+        // more reliable than relying only on the launcher's argument array,
+        // because Minecraft version metadata and the embedded JVM bridge can
+        // reorder or omit ordinary argument properties.
+        File privateJnaDir = new File(activity.getCacheDir(), "jna");
+        if (!privateJnaDir.isDirectory() && !privateJnaDir.mkdirs()) {
+            throw new IOException("Unable to create private JNA directory: " + privateJnaDir);
+        }
+        String javaToolOptions = envMap.get("JAVA_TOOL_OPTIONS");
+        if (javaToolOptions == null) javaToolOptions = "";
+        javaToolOptions = javaToolOptions.replaceAll("(?<!\\S)-Djna\\.tmpdir=\\S+", "").trim();
+        if (!javaToolOptions.isEmpty()) javaToolOptions += " ";
+        javaToolOptions += "-Djna.tmpdir=" + privateJnaDir.getAbsolutePath();
+        envMap.put("JAVA_TOOL_OPTIONS", javaToolOptions);
+        Logger.appendToLog("Enforced private JNA temp directory through JAVA_TOOL_OPTIONS: "
+                + privateJnaDir.getAbsolutePath());
 
         for (Map.Entry<String, String> env : envMap.entrySet()) {
             Logger.appendToLog("Added custom env: " + env.getKey() + "=" + env.getValue());
