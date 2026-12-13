@@ -585,6 +585,19 @@ public class JREUtils {
             }
         }
 
+        // Enforce JNA extraction into the app-private cache immediately before
+        // assembling the final VM command. Version metadata can append another
+        // -Djna.tmpdir later than getJavaArgs(), so that earlier setting alone
+        // is not authoritative.
+        File jnaTempDir = new File(activity.getCacheDir(), "jna");
+        if (!jnaTempDir.isDirectory() && !jnaTempDir.mkdirs()) {
+            throw new IllegalStateException("Unable to create private JNA cache: " + jnaTempDir);
+        }
+        purgeArg(userArgs, "-Djna.tmpdir");
+        purgeArg(JVMArgs, "-Djna.tmpdir");
+        userArgs.add("-Djna.tmpdir=" + jnaTempDir.getAbsolutePath());
+        Logger.appendToLog("JNA private temp directory: " + jnaTempDir.getAbsolutePath());
+
         userArgs.addAll(JVMArgs);
         activity.runOnUiThread(() -> Toast.makeText(activity, activity.getString(R.string.autoram_info_msg,LauncherPreferences.PREF_RAM_ALLOCATION), Toast.LENGTH_SHORT).show());
         System.out.println(JVMArgs);
