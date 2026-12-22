@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/readme/logo.png" alt="ColdLauncher" width="140">
+<img src="assets/readme/logo.png" alt="Kaze Launcher" width="140">
 
-# ColdLauncher
+# Kaze Launcher
 
 **Minecraft: Java Edition on Android — fast, modern, and dual-engine.**
 
@@ -28,7 +28,7 @@
 
 <br><br>
 
-<img src="assets/readme/screenshots/home.png" alt="ColdLauncher — home" width="100%">
+<img src="assets/readme/screenshots/home.png" alt="Kaze Launcher — home" width="100%">
 
 </div>
 
@@ -36,11 +36,11 @@
 
 ## Overview
 
-**ColdLauncher** brings **Minecraft: Java Edition** to Android phones and tablets — supporting every version from early alphas to the latest **26.x** snapshots, complete with Forge, Fabric, NeoForge, Quilt, OptiFine, shaders, resource packs, and modpacks from Modrinth and CurseForge.
+**Kaze Launcher** brings **Minecraft: Java Edition** to Android phones and tablets — supporting every version from early alphas to the latest **26.x** snapshots, complete with Forge, Fabric, NeoForge, Quilt, OptiFine, shaders, resource packs, and modpacks from Modrinth and CurseForge.
 
 Version **1.6** introduces a major leap forward: a second game engine written in Rust, a built-in friends system, one-tap multiplayer hosting, and integrated voice chat — all inside one streamlined launcher.
 
-> **Disclaimer:** You need a valid Minecraft: Java Edition account to play online. ColdLauncher is not affiliated with Mojang Studios or Microsoft and does not bundle their proprietary code or assets.
+> **Disclaimer:** You need a valid Minecraft: Java Edition account to play online. Kaze Launcher is not affiliated with Mojang Studios or Microsoft and does not bundle their proprietary code or assets.
 
 ---
 
@@ -120,9 +120,9 @@ A seamless friends system built into both the launcher and the game.
 
 ## Installation
 
-1. Download `ColdLauncher-release.apk` from the [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
+1. Download `Kaze Launcher-release.apk` from the [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
 2. Enable app installations from your browser or file manager if prompted by Android.
-3. Launch **ColdLauncher**, accept the terms, add an account (a local account works right away), and tap **PLAY**.
+3. Launch **Kaze Launcher**, accept the terms, add an account (a local account works right away), and tap **PLAY**.
 
 ### System Requirements
 
@@ -153,12 +153,12 @@ A seamless friends system built into both the launcher and the game.
 
 ## License & Credits
 
-**ColdLauncher** is free software licensed under **GNU LGPL v3**, forked from the [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) ecosystem ([Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)).
+**Kaze Launcher** is free software licensed under **GNU LGPL v3**, forked from the [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) ecosystem ([Amethyst](https://github.com/AngelAuraMC/Amethyst-Android)).
 **Cold Rust Edition** is **MIT** licensed, derived from [Horizon](https://github.com/horizon-rust/horizon) by Ludovic Marie and contributors and [Horizon Android](https://github.com/Vasysik/horizon-android) by Vasysik, with modifications published at [craftstudioteam/cs-rust-edition-](https://github.com/craftstudioteam/cs-rust-edition-).
 
 Full component attributions and licenses are available in-app under **About › Legal › Open source notices**, as well as in `NOTICE` and `assets/licenses`. Key dependencies include OpenJDK (`GPL-2.0+CE`), LWJGL (`BSD-3`), GLFW / SDL3 (`zlib`), Holy GL4ES, Mesa/Zink (`MIT`), LTW (`LGPL-3`), MobileGlues / ColdGE (`LGPL-2.1`), `wgpu`, `winit`, `e4mc` (`MIT`/`Apache-2.0`), and `authlib-injector` (`AGPL-3`, separate program).
 
-Minecraft is a trademark of Mojang Synergies AB / Microsoft. "StackPulse Devs", "ColdLauncher", "Cold Engine", and "Cold Rust Edition" belong to **StackPulse Devs**. Privacy policies are available in-app (**About › Privacy policy**) and in `PRIVACY_POLICY_en` / `PRIVACY_POLICY_hi`.
+Minecraft is a trademark of Mojang Synergies AB / Microsoft. "StackPulse Devs", "Kaze Launcher", "Cold Engine", and "Cold Rust Edition" belong to **StackPulse Devs**. Privacy policies are available in-app (**About › Privacy policy**) and in `PRIVACY_POLICY_en` / `PRIVACY_POLICY_hi`.
 
 <div align="center">
 <br>
