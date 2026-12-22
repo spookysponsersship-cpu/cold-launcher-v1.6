@@ -1,4 +1,4 @@
-name: COLD LAUNCHER Source Build Validation
+name: Kaze Launcher Source Build Validation
 
 on:
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
             "ndk;27.3.13750724" \
             "cmake;3.22.1"
 
-      - name: Prepare isolated COLD LAUNCHER source configuration
+      - name: Prepare isolated Kaze Launcher source configuration
         shell: bash
         run: |
           set -euo pipefail
@@ -54,11 +54,11 @@ jobs:
           p = Path("app_pojavlauncher/build.gradle")
           s = p.read_text()
           replacements = {
-              'applicationId "com.cslaucher.plus"': 'applicationId "com.stackpulsedevs.coldlauncher"',
-              "resValue \"string\", \"app_name\", \"CS Launcher Plus\"": "resValue \"string\", \"app_name\", \"COLD LAUNCHER\"",
-              "resValue \"string\", \"app_short_name\", \"CS Launcher Plus\"": "resValue \"string\", \"app_short_name\", \"COLD LAUNCHER\"",
-              "resValue 'string', 'storageProviderAuthorities', 'com.cslaucher.plus.gamefolder'": "resValue 'string', 'storageProviderAuthorities', 'com.stackpulsedevs.coldlauncher.gamefolder'",
-              "resValue 'string', 'application_package', 'com.cslaucher.plus'": "resValue 'string', 'application_package', 'com.stackpulsedevs.coldlauncher'",
+              'applicationId "com.kaze.launcher"': 'applicationId "com.kaze.launcher"',
+              "resValue \"string\", \"app_name\", \"Kaze Launcher\"": "resValue \"string\", \"app_name\", \"Kaze Launcher\"",
+              "resValue \"string\", \"app_short_name\", \"Kaze Launcher\"": "resValue \"string\", \"app_short_name\", \"Kaze Launcher\"",
+              "resValue 'string', 'storageProviderAuthorities', 'com.kaze.launcher.gamefolder'": "resValue 'string', 'storageProviderAuthorities', 'com.kaze.launcher.gamefolder'",
+              "resValue 'string', 'application_package', 'com.kaze.launcher'": "resValue 'string', 'application_package', 'com.kaze.launcher'",
           }
           for old, new in replacements.items():
               if old not in s:
@@ -77,7 +77,7 @@ jobs:
               "client_info": {
                 "mobilesdk_app_id": "1:123456789012:android:0123456789abcdef",
                 "android_client_info": {
-                  "package_name": "com.stackpulsedevs.coldlauncher"
+                  "package_name": "com.kaze.launcher"
                 }
               },
               "api_key": [{ "current_key": "CI_VALIDATION_ONLY_NOT_A_REAL_KEY" }],
@@ -103,8 +103,8 @@ jobs:
           APK="app_pojavlauncher/build/outputs/apk/release/app_pojavlauncher-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" > badging.txt
-          grep -q "^package: name='com.stackpulsedevs.coldlauncher'" badging.txt
-          grep -q "^application-label:'COLD LAUNCHER'" badging.txt
+          grep -q "^package: name='com.kaze.launcher'" badging.txt
+          grep -q "^application-label:'Kaze Launcher'" badging.txt
           unzip -l "$APK" > apk-files.txt
           grep -q 'lib/arm64-v8a/' apk-files.txt
           grep -q 'lib/armeabi-v7a/' apk-files.txt
