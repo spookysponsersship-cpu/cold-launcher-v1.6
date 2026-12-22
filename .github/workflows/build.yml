@@ -884,6 +884,8 @@ jobs:
           replacements = [
               ("CS Launcher Plus", "Kaze Launcher"),
               ("CS LAUNCHER PLUS", "Kaze Launcher"),
+              ("com.stackpulsedevs.coldlauncher", "com.kaze.launcher"),
+              ("com.cslaucher.plus", "com.kaze.launcher"),
               ("CS Friends", "CL Friends"),
               ("CS account", "CL account"),
               ("CS Engine", "CL Engine"),
