@@ -92,7 +92,7 @@ jobs:
                           print(p.read_text(errors="replace"))
           PY
 
-      - name: Restore clean horizontal COLD LAUNCHER intro
+      - name: Restore clean horizontal Kaze Launcher intro
         run: |
           python3 - <<'PY'
           from pathlib import Path
