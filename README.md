@@ -120,7 +120,7 @@ A seamless friends system built into both the launcher and the game.
 
 ## Installation
 
-1. Download `Kaze Launcher-release.apk` from the [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
+1. Download `Kaze-Launcher-release.apk` from the [latest release](https://github.com/craftstudioteam/CS-LAUNCHER-PLUS/releases/latest).
 2. Enable app installations from your browser or file manager if prompted by Android.
 3. Launch **Kaze Launcher**, accept the terms, add an account (a local account works right away), and tap **PLAY**.
 
