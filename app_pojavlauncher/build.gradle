@@ -74,9 +74,9 @@ android {
                 keyPassword project.property("signingKeyPassword")
             } else {
                 storeFile file("release.keystore")
-                storePassword "kazelauncher2026"
-                keyAlias "kaze"
-                keyPassword "kazelauncher2026"
+                storePassword "cslauncher2026"
+                keyAlias "cslauncher"
+                keyPassword "cslauncher2026"
             }
         }
     }
