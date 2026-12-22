@@ -1,5 +1,5 @@
 
-name: Build COLD LAUNCHER 1.6.0 - Full Rebrand
+name: Build Kaze Launcher 1.6.0 - Full Rebrand
 
 on:
   workflow_dispatch:
@@ -831,7 +831,7 @@ jobs:
           root = tree.getroot()
 
           old = root.get("package")
-          new = "com.stackpulsedevs.coldlauncher"
+          new = "com.kaze.launcher"
 
           if not old:
               raise RuntimeError("Original package missing")
@@ -860,7 +860,7 @@ jobs:
               raise RuntimeError("Application missing")
 
           root.set("package", new)
-          app.set(a + "label", "COLD LAUNCHER")
+          app.set(a + "label", "Kaze Launcher")
           # Point Android directly at the uploaded CL artwork. This bypasses the
           # original adaptive-icon foreground/background layers that showed a blank square.
           app.set(a + "icon", "@drawable/cl_brand_logo")
@@ -882,8 +882,8 @@ jobs:
           root = Path("decoded/res")
 
           replacements = [
-              ("CS Launcher Plus", "COLD LAUNCHER"),
-              ("CS LAUNCHER PLUS", "COLD LAUNCHER"),
+              ("CS Launcher Plus", "Kaze Launcher"),
+              ("CS LAUNCHER PLUS", "Kaze Launcher"),
               ("CS Friends", "CL Friends"),
               ("CS account", "CL account"),
               ("CS Engine", "CL Engine"),
@@ -1304,7 +1304,7 @@ jobs:
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$AAPT" dump badging aligned.apk > badging.txt
           cat badging.txt
-          grep -q "^package: name='com.stackpulsedevs.coldlauncher'" badging.txt
+          grep -q "^package: name='com.kaze.launcher'" badging.txt
           MIN_SDK="$(sed -n "s/^sdkVersion:'\\([^']*\\)'.*/\\1/p" badging.txt | head -n 1)"
           TARGET_SDK="$(sed -n "s/^targetSdkVersion:'\\([^']*\\)'.*/\\1/p" badging.txt | head -n 1)"
           test -n "$MIN_SDK"
@@ -1321,35 +1321,35 @@ jobs:
       - name: Generate Keystore
         run: |
           keytool -genkeypair -v \
-            -keystore cold-launcher.keystore \
-            -alias coldlauncher \
+            -keystore kaze-launcher.keystore \
+            -alias kaze \
             -keyalg RSA \
             -keysize 2048 \
             -validity 10000 \
             -storepass coldlauncher123 \
             -keypass coldlauncher123 \
-            -dname "CN=StackPulseDevs, OU=ColdLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
+            -dname "CN=StackPulseDevs, OU=KazeLauncher, O=StackPulseDevs, L=India, S=India, C=IN"
 
       - name: Sign APK
         run: |
           $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
-            --ks cold-launcher.keystore \
-            --ks-key-alias coldlauncher \
+            --ks kaze-launcher.keystore \
+            --ks-key-alias kaze \
             --ks-pass pass:coldlauncher123 \
             --key-pass pass:coldlauncher123 \
-            --out COLD-LAUNCHER-1.6.0.apk \
+            --out KAZE-LAUNCHER-1.6.0.apk \
             aligned.apk
 
       - name: Verify Signature
         run: |
           $ANDROID_HOME/build-tools/35.0.0/apksigner verify \
-            --verbose COLD-LAUNCHER-1.6.0.apk
+            --verbose KAZE-LAUNCHER-1.6.0.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: COLD-LAUNCHER-FULL-REBRAND
-          path: COLD-LAUNCHER-1.6.0.apk
+          name: KAZE-LAUNCHER-FULL-REBRAND
+          path: KAZE-LAUNCHER-1.6.0.apk
           retention-days: 14
           if-no-files-found: error
           
